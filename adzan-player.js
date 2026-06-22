@@ -7,6 +7,9 @@ let audioDuration = 0;
 let startTime = null;
 let countdownInterval = null;
 let hasNotifiedFinish = false; // Prevents double adzanFinished messages
+let isStopped = false;         // True once playback is intentionally ended/stopped
+let isPlaybackPhase = false;   // True only while audio should actively be playing
+let playbackWatchdog = null;   // Interval that recovers playback after minimize/hidden
 
 // Parse URL parameters
 const urlParams = new URLSearchParams(window.location.search);
@@ -46,6 +49,58 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 
 applyThemeFromStorage();
+
+// --- Playback resilience -------------------------------------------------
+// When the browser window is minimized (or the player tab is hidden), the
+// browser suspends the tab's AudioContext and pauses its media. Previously
+// the adzan would silently freeze and only resume when the window was
+// restored — by which time the prayer time had already passed. These helpers
+// proactively resume playback so the adzan keeps playing while hidden.
+
+// Resume the AudioContext and the audio element if the browser suspended
+// them while the tab was hidden.
+async function resumePlaybackIfNeeded() {
+  if (isStopped || !isPlaybackPhase || !audio) {
+    return;
+  }
+
+  try {
+    if (audioContext && audioContext.state === 'suspended') {
+      await audioContext.resume();
+    }
+
+    if (audio.paused && !audio.ended) {
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        await playPromise.catch((e) => console.warn('Resume play failed:', e));
+      }
+    }
+  } catch (error) {
+    console.warn('Error resuming playback:', error);
+  }
+}
+
+// Watchdog: poll regularly so playback recovers even when no visibility
+// event fires (some browsers don't emit one on minimize).
+function startPlaybackWatchdog() {
+  stopPlaybackWatchdog();
+  playbackWatchdog = setInterval(resumePlaybackIfNeeded, 1000);
+}
+
+function stopPlaybackWatchdog() {
+  if (playbackWatchdog) {
+    clearInterval(playbackWatchdog);
+    playbackWatchdog = null;
+  }
+}
+
+// Resume immediately when the tab becomes visible again, in addition to the
+// watchdog above.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    resumePlaybackIfNeeded();
+  }
+});
 
 // Initialize and play adzan
 async function playAdzan() {
@@ -122,15 +177,29 @@ async function playAdzan() {
       audio.load();
     });
 
-    // Add 5-second respect mode delay before playing adzan
+    // Add 5-second respect mode delay before playing adzan.
+    // Use a wall-clock deadline rather than chained setTimeout calls so the
+    // delay stays accurate even if timers are throttled while minimized.
     console.log('Respect mode: Waiting 5 seconds before playing adzan...');
     document.getElementById('status').textContent = '🤲 Respect Mode - Preparing...';
 
-    // Countdown from 5 to 1
-    for (let i = 5; i > 0; i--) {
-      document.getElementById('countdown').textContent = `00:0${i}`;
-      await new Promise(resolve => setTimeout(resolve, 1000));
+    const respectDeadline = Date.now() + 5000;
+    while (!isStopped) {
+      const secondsLeft = Math.ceil((respectDeadline - Date.now()) / 1000);
+      if (secondsLeft <= 0) {
+        break;
+      }
+      document.getElementById('countdown').textContent = `00:0${Math.min(5, secondsLeft)}`;
+      await new Promise(resolve => setTimeout(resolve, 250));
     }
+
+    if (isStopped) {
+      return;
+    }
+
+    // Mark that we are now in the active playback phase so the resilience
+    // helpers (visibilitychange + watchdog) know to keep audio running.
+    isPlaybackPhase = true;
 
     // Play audio
     console.log('Attempting to play audio...');
@@ -148,6 +217,9 @@ async function playAdzan() {
 
     // Start countdown after audio starts playing
     startCountdown();
+
+    // Keep playback alive even if the window gets minimized/hidden.
+    startPlaybackWatchdog();
 
   } catch (error) {
     console.error('Error playing adzan:', error);
@@ -196,6 +268,9 @@ function notifyFinished() {
 
 // Helper: show completion state and close tab
 function completeAndClose() {
+  isStopped = true;
+  isPlaybackPhase = false;
+  stopPlaybackWatchdog();
   document.getElementById('status').textContent = 'Completed';
   document.getElementById('countdown').textContent = '00:00';
   notifyFinished();
@@ -236,6 +311,10 @@ document.getElementById('stop-button').addEventListener('click', () => {
 
 // Stop adzan function
 function stopAdzan() {
+  isStopped = true;
+  isPlaybackPhase = false;
+  stopPlaybackWatchdog();
+
   if (countdownInterval) {
     clearInterval(countdownInterval);
   }
@@ -277,6 +356,9 @@ window.addEventListener('beforeunload', () => {
 async function playDoa() {
   try {
     console.log('Starting doa playback...');
+    // Pause the resilience helpers while we swap the audio element so the
+    // watchdog doesn't try to play a half-initialized doa source.
+    isPlaybackPhase = false;
     document.getElementById('status').textContent = '🤲 Playing Doa';
     document.getElementById('prayer-name').textContent = 'Doa Selepas Azan';
 
@@ -351,6 +433,9 @@ async function playDoa() {
     // Play doa
     await audio.play();
 
+    // Re-enter the active playback phase now that the doa source is live.
+    isPlaybackPhase = true;
+
     // Notify background script that doa started with duration
     browser.runtime.sendMessage({
       type: 'adzanStarted',
@@ -359,6 +444,9 @@ async function playDoa() {
 
     // Start countdown for doa
     startCountdown();
+
+    // Keep doa playback alive while minimized/hidden too.
+    startPlaybackWatchdog();
 
   } catch (error) {
     console.error('Error playing doa:', error);
