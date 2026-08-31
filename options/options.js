@@ -4,6 +4,10 @@
 let audioContext = null;
 
 document.addEventListener('DOMContentLoaded', function() {
+  IslamicCalendar.resolveDate().then((hijri) => {
+    document.getElementById('islamic-month-label').textContent = `${hijri.monthName} ${hijri.year}H`;
+  }).catch((error) => console.error('Error formatting Islamic month:', error));
+
   // Load saved theme
   loadTheme();
   
@@ -119,7 +123,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     }
     
     if (changes.appTheme) {
-      const appTheme = changes.appTheme.newValue || 'ramadhan';
+      const appTheme = changes.appTheme.newValue || 'classic';
       document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
       document.body.classList.add(`theme-${appTheme}`);
       
@@ -198,7 +202,7 @@ function loadSettings() {
     // Set theme
     const themeSelect = document.getElementById('theme-select');
     if (themeSelect) {
-      themeSelect.value = result.appTheme || 'ramadhan';
+      themeSelect.value = result.appTheme || 'classic';
     }
   });
 }
@@ -233,7 +237,7 @@ async function saveSettings() {
     muteTabsDuringAthan: document.getElementById('mute-tabs-during-athan').checked,
     adzanVolume: parseInt(document.getElementById('adzan-volume').value),
     developerMode: document.getElementById('developer-mode').checked,
-    appTheme: document.getElementById('theme-select') ? document.getElementById('theme-select').value : 'ramadhan'
+    appTheme: document.getElementById('theme-select') ? document.getElementById('theme-select').value : 'classic'
   };
   
   try {
@@ -762,7 +766,7 @@ async function loadTheme() {
   try {
     const result = await browser.storage.local.get(['darkMode', 'appTheme']);
     const darkMode = result.darkMode || false;
-    const appTheme = result.appTheme || 'ramadhan';
+    const appTheme = result.appTheme || 'classic';
     
     document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
     document.body.classList.add(`theme-${appTheme}`);

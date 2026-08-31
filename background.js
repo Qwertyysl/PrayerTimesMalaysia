@@ -427,7 +427,7 @@ async function checkNextPrayer() {
     }
     
     if (result.enableNotifications !== false) {
-      const appTheme = result.appTheme || 'ramadhan';
+      const appTheme = result.appTheme || 'classic';
       let title = 'Prayer Time';
       let message = `It's time for ${currentPrayer.name} prayer`;
       
@@ -515,7 +515,7 @@ async function checkMinuteWarnings() {
         continue;
       }
       
-      const appTheme = result.appTheme || 'ramadhan';
+      const appTheme = result.appTheme || 'classic';
       let title = 'Prayer Time Reminder';
       
       if (appTheme === 'ramadhan') {

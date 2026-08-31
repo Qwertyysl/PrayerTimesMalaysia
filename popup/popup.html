@@ -7,10 +7,6 @@
 </head>
 <body>
   <div class="app-wrapper">
-    <!-- Ramadan Decorations -->
-    <div class="ramadan-decor left"></div>
-    <div class="ramadan-decor right"></div>
-
     <div class="container">
       <div class="header">
         <div class="welcome-text">
@@ -20,6 +16,7 @@
               <span id="day-name">Monday</span>, 
               <span id="date-value">1 January 2023</span>
             </div>
+            <div id="hijri-date">--</div>
           </div>
         </div>
         <div class="clock-wrapper">
@@ -90,6 +87,7 @@
       </div>
     </div>
   </div>
+  <script src="../utils/islamic-calendar.js"></script>
   <script src="../utils/prayer-times.js"></script>
   <script src="popup.js"></script>
 </body>

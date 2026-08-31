@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Prayer Times Malaysia by Nazmi",
-  "version": "5.1",
+  "version": "5.2",
   "description": "Displays accurate Islamic prayer times for all Malaysia locations using JAKIM API with custom adzan and doa support",
   "icons": {
     "48": "icons/icon-48.png"
@@ -36,7 +36,8 @@
     "audio/doa/*.mp3",
     "changelog.txt",
     "adzan-player.html",
-    "adzan-player.js"
+    "adzan-player.js",
+    "utils/prayer-reminders.js"
   ],
   "browser_specific_settings": {
     "gecko": {

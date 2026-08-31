@@ -160,21 +160,79 @@
       font-size: 0.9em;
       color: var(--text-muted);
     }
+
+    .reminder-card {
+      margin: 24px 0 8px;
+      padding: 18px;
+      text-align: left;
+      background: var(--status-bg);
+      border: 1px solid var(--status-border);
+      border-radius: 14px;
+    }
+
+    .reminder-label {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .reminder-text {
+      margin: 10px 0;
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    .reminder-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .reminder-source {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .reminder-source:hover { text-decoration: underline; }
+
+    .next-reminder {
+      border: 1px solid var(--status-border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: transparent;
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🕌 Prayer Time</h1>
+    <h1>🕌 Waktu Solat</h1>
     <div class="prayer-name" id="prayer-name">Adzan</div>
     <div class="status" id="status">Preparing adzan...</div>
     <div class="countdown-container">
       <div class="countdown-label">Time Remaining</div>
       <div class="countdown" id="countdown">--:--</div>
     </div>
+    <section class="reminder-card" aria-live="polite">
+      <div class="reminder-label">Peringatan untuk <span id="reminder-prayer-name">solat</span></div>
+      <p class="reminder-text" id="reminder-text">Memuatkan peringatan...</p>
+      <div class="reminder-footer">
+        <a class="reminder-source" id="reminder-source" target="_blank" rel="noopener noreferrer"></a>
+        <button type="button" class="next-reminder" id="next-reminder" title="Papar peringatan lain">Peringatan lain</button>
+      </div>
+    </section>
     <button class="stop-button" id="stop-button">Stop Adzan</button>
     <div class="volume-info" id="volume-info"></div>
   </div>
   
+  <script src="utils/prayer-reminders.js"></script>
   <script src="adzan-player.js"></script>
 </body>
 </html>

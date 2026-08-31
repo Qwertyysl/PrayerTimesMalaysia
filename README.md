@@ -27,6 +27,8 @@ A Firefox extension that displays accurate Islamic prayer times for **all Malays
 
 ### 🎵 Audio Playback
 - **Dedicated Player Tab**: Reliable audio playback in separate tab
+- **Prayer Reminders**: 30 sourced Quran/hadith reminders for each prayer, shown one at a time
+- **No Immediate Repeats**: Random reminders avoid repeating the last item for the same prayer
 - **Media Pause**: Automatically pauses videos/music during adzan
 - **Auto-Resume**: Media resumes after adzan/doa finishes
 - **Stop Button**: Manual control to stop adzan anytime
@@ -173,9 +175,11 @@ All JAKIM zones across Malaysia:
 
 ## 📝 Version
 
-**Current Version**: 3.0.2
+**Current Version**: 5.2
 
 **Latest Updates**:
+- Dynamic Hijri month greeting (Malaysia timezone)
+- 150 contextual Quran and hadith reminder combinations across the five prayers
 - Icon badge showing next prayer
 - Custom audio file upload support
 - All Malaysian locations support

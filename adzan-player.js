@@ -17,14 +17,48 @@ const adzanVolume = parseInt(urlParams.get('volume')) || 100;
 const prayerName = urlParams.get('prayer') || 'Prayer';
 const enableDoa = urlParams.get('enableDoa') === 'true';
 
+const normalizedPrayerName = PrayerReminders.normalizePrayerName(prayerName);
+let currentReminderId = null;
+
+async function showRandomReminder() {
+  const storageKey = 'lastPrayerReminderIds';
+  const result = await browser.storage.local.get(storageKey);
+  const previousByPrayer = result[storageKey] || {};
+  const excludedId = currentReminderId || previousByPrayer[normalizedPrayerName];
+  const reminder = PrayerReminders.pick(normalizedPrayerName, excludedId);
+
+  currentReminderId = reminder.id;
+  document.getElementById('reminder-prayer-name').textContent = normalizedPrayerName;
+  document.getElementById('reminder-text').textContent = reminder.text;
+  const sourceLink = document.getElementById('reminder-source');
+  sourceLink.textContent = reminder.source;
+  sourceLink.href = reminder.url;
+
+  await browser.storage.local.set({
+    [storageKey]: { ...previousByPrayer, [normalizedPrayerName]: reminder.id }
+  });
+}
+
+document.getElementById('next-reminder').addEventListener('click', () => {
+  showRandomReminder().catch((error) => console.error('Error changing prayer reminder:', error));
+});
+
+showRandomReminder().catch((error) => {
+  console.error('Error loading prayer reminder:', error);
+  document.getElementById('reminder-text').textContent = 'Dirikanlah solat pada waktunya.';
+  const sourceLink = document.getElementById('reminder-source');
+  sourceLink.textContent = 'Al-Quran, Surah an-Nisa’ 4:103';
+  sourceLink.href = 'https://quran.com/4/103';
+});
+
 // Update UI with prayer name
-document.getElementById('prayer-name').textContent = `${prayerName} Prayer`;
+document.getElementById('prayer-name').textContent = `Solat ${normalizedPrayerName}`;
 
 async function applyThemeFromStorage() {
   try {
     const result = await browser.storage.local.get(['darkMode', 'appTheme']);
     const darkMode = result.darkMode === true;
-    const appTheme = result.appTheme || 'ramadhan';
+    const appTheme = result.appTheme || 'classic';
     
     document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
     document.body.classList.add(`theme-${appTheme}`);
@@ -41,7 +75,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     }
     
     if (changes.appTheme) {
-      const appTheme = changes.appTheme.newValue || 'ramadhan';
+      const appTheme = changes.appTheme.newValue || 'classic';
       document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
       document.body.classList.add(`theme-${appTheme}`);
     }

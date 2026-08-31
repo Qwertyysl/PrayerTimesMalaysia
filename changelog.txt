@@ -1,5 +1,12 @@
 # Prayer Times Extension Changelog
 
+Version 5.2
+-----------
+- Replaced static Ramadan branding with a dynamic Hijri month greeting and date
+- Added 30 sourced Quran/hadith reminders for each of the five daily prayers
+- Added one-at-a-time random reminders with immediate-repeat prevention
+- Added direct source links and a manual "Peringatan lain" control to the adzan player
+
 ## Version 1.0 - Initial Release
 - Basic prayer times display for Kuala Terengganu
 - JAKIM API integration through Waktu Solat API

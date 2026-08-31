@@ -50,7 +50,7 @@ const PrayerTimesCalculator = {
       } catch (jakimError) {
         console.warn('JAKIM API failed, falling back to Aladhan API:', jakimError);
         // Fallback to Aladhan API
-        const response = await fetch('http://api.aladhan.com/v1/timingsByCity?city=Kuala+Terengganu&country=Malaysia&method=3');
+        const response = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Kuala+Terengganu&country=Malaysia&method=3');
         
         if (!response.ok) {
           throw new Error(`Aladhan API request failed with status ${response.status}`);

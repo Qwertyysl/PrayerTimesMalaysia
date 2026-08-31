@@ -1,6 +1,9 @@
 // Prayer times popup script
 
 document.addEventListener('DOMContentLoaded', function() {
+  let resolvedIslamicDate = null;
+  let prayerCountdownInterval = null;
+
   // Load theme
   loadTheme();
   
@@ -19,10 +22,16 @@ document.addEventListener('DOMContentLoaded', function() {
   const currentTimeElement = document.getElementById('current-time');
   const dayNameElement = document.getElementById('day-name');
   const dateValueElement = document.getElementById('date-value');
+  const hijriDateElement = document.getElementById('hijri-date');
+  const welcomeMessageElement = document.getElementById('welcome-message');
 
   // Update clock every second
   updateClock();
   setInterval(updateClock, 1000);
+  IslamicCalendar.resolveDate().then((hijri) => {
+    resolvedIslamicDate = hijri;
+    updateClock();
+  }).catch((error) => console.error('Error resolving Islamic date:', error));
 
   // Check adzan status
   checkAdzanStatus();
@@ -249,7 +258,10 @@ document.addEventListener('DOMContentLoaded', function() {
         updateCountdownDisplay(nextPrayerInfo);
         
         // Set up interval to update countdown every minute
-        setInterval(() => {
+        if (prayerCountdownInterval) {
+          clearInterval(prayerCountdownInterval);
+        }
+        prayerCountdownInterval = setInterval(() => {
           updateCountdownDisplay(nextPrayerInfo);
         }, 60000); // Update every minute
         return;
@@ -276,7 +288,10 @@ document.addEventListener('DOMContentLoaded', function() {
       updateCountdownDisplay(nextPrayerInfo);
       
       // Set up interval to update countdown every minute
-      setInterval(() => {
+      if (prayerCountdownInterval) {
+        clearInterval(prayerCountdownInterval);
+      }
+      prayerCountdownInterval = setInterval(() => {
         updateCountdownDisplay(nextPrayerInfo);
       }, 60000); // Update every minute
     } catch (error) {
@@ -377,6 +392,16 @@ document.addEventListener('DOMContentLoaded', function() {
     
     dayNameElement.textContent = days[now.getDay()];
     dateValueElement.textContent = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+
+    try {
+      const hijri = resolvedIslamicDate || IslamicCalendar.getDate(now);
+      hijriDateElement.textContent = IslamicCalendar.formatDate(hijri);
+      welcomeMessageElement.textContent = `Salam ${hijri.monthName}`;
+    } catch (error) {
+      hijriDateElement.textContent = '';
+      welcomeMessageElement.textContent = 'Assalamualaikum';
+      console.error('Error formatting Islamic date:', error);
+    }
   }
   
   // Check adzan status and update countdown
@@ -439,7 +464,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     }
     
     if (changes.appTheme) {
-      const appTheme = changes.appTheme.newValue || 'ramadhan';
+      const appTheme = changes.appTheme.newValue || 'classic';
       document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
       document.body.classList.add(`theme-${appTheme}`);
     }
@@ -480,7 +505,7 @@ async function loadTheme() {
   try {
     const result = await browser.storage.local.get(['darkMode', 'appTheme']);
     const darkMode = result.darkMode || false;
-    const appTheme = result.appTheme || 'ramadhan';
+    const appTheme = result.appTheme || 'classic';
     
     document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
     document.body.classList.add(`theme-${appTheme}`);
