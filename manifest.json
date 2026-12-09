@@ -1,21 +1,25 @@
 {
   "manifest_version": 2,
   "name": "Prayer Times Malaysia by Nazmi",
-  "version": "5.2",
+  "version": "5.3",
   "description": "Displays accurate Islamic prayer times for all Malaysia locations using JAKIM API with custom adzan and doa support",
   "icons": {
-    "48": "icons/icon-48.png"
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png"
   },
   "permissions": [
     "storage",
     "alarms",
     "notifications",
-    "tabs",
-    "activeTab",
+    "https://api.waktusolat.app/*",
+    "https://www.e-solat.gov.my/*"
+  ],
+  "optional_permissions": [
     "<all_urls>"
   ],
   "background": {
     "scripts": [
+      "utils/prayer-times.js",
       "background.js"
     ],
     "persistent": false
@@ -24,21 +28,14 @@
     "default_popup": "popup/popup.html",
     "default_title": "Prayer Times",
     "default_icon": {
-      "48": "icons/icon-48.png"
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png"
     }
   },
   "options_ui": {
     "page": "options/options.html",
     "open_in_tab": true
   },
-  "web_accessible_resources": [
-    "audio/*.mp3",
-    "audio/doa/*.mp3",
-    "changelog.txt",
-    "adzan-player.html",
-    "adzan-player.js",
-    "utils/prayer-reminders.js"
-  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "{dce0724f-adda-4b4d-ab67-3a7432db5518}"

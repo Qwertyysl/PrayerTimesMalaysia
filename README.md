@@ -17,7 +17,7 @@ A Firefox extension that displays accurate Islamic prayer times for **all Malays
 - **Upload Your Own Adzan**: Use any audio file for adzan
 - **Upload Your Own Doa**: Use any audio file for doa after adzan
 - **Optional Doa Playback**: Enable/disable doa with checkbox
-- **Volume Control**: Adjustable volume up to 600% with Web Audio API boost
+- **Volume Control**: 100% is normal loudness; up to 600% with Web Audio API boost
 - **Base64 Storage**: Audio files stored securely in browser storage
 
 ### 🔔 Notifications
@@ -58,24 +58,27 @@ To comply with Mozilla's add-on policies and navigate technical limitations, thi
 ## 📁 Project Structure
 
 ```
-adzan_new/
-├── manifest.json          # Extension configuration
-├── background.js          # Background service worker
-├── changelog.txt          # Version history
-├── icons/                 # Extension icons
-├── popup/                 # Popup interface
-│   ├── popup.html
-│   ├── popup.css
-│   └── popup.js
-├── options/               # Settings page
-│   ├── options.html
-│   ├── options.css
-│   └── options.js
-├── adzan-player.html      # Audio player page
-├── adzan-player.js        # Audio player logic
-└── utils/
-    └── prayer-times.js    # JAKIM API integration
+PrayerTimesMalaysia/
+├── manifest.json            # Extension configuration (MV2)
+├── background.js            # Alarms, notifications, adzan control
+├── adzan-player.html/.js    # Adzan/doa player tab
+├── changelog.txt            # Version history (newest first)
+├── fonts/                   # Bundled Outfit font (SIL OFL)
+├── icons/                   # 48px and 96px icons
+├── popup/                   # Toolbar popup
+├── options/                 # Settings page
+├── utils/
+│   ├── prayer-times.js      # Fetching, caching and scheduling (shared)
+│   ├── islamic-calendar.js  # Hijri date (JAKIM, with local fallback)
+│   └── prayer-reminders.js  # Quran/hadith reminders
+└── tests/                   # Unit tests (node --test tests/*.test.js)
 ```
+
+## 🔐 Permissions
+
+- **storage, alarms, notifications**: settings, scheduling and alerts
+- **api.waktusolat.app, www.e-solat.gov.my**: fetching prayer times and the Hijri date
+- **Access to all websites (optional)**: only requested when you turn on "mute tabs during adzan", so the extension can pause videos/music in tabs that are playing sound. Without it, those tabs are muted instead.
 
 ## 🚀 How to Use
 
@@ -130,7 +133,7 @@ All JAKIM zones across Malaysia:
 ### Notification Settings
 - **Enable Notifications**: Toggle desktop notifications
 - **Enable Athan Audio**: Toggle adzan playback
-- **Mute Tabs**: Pause media in other tabs during adzan
+- **Mute Tabs**: Pause/mute tabs that are playing sound during adzan (asks for page access when turned on)
 - **Multiple Warnings**: 5, 4, 3, 2, 1-minute advance alerts
 
 ### Developer Options
@@ -140,8 +143,8 @@ All JAKIM zones across Malaysia:
 ## 🛠️ Technical Details
 
 ### APIs Used
-- **JAKIM API**: `https://api.waktusolat.app/v2/solat/{zone_code}`
-- **Prayer Time Calculation**: Real-time calculation with timezone handling
+- **Prayer times**: `https://api.waktusolat.app/v2/solat/{zone_code}`, with JAKIM e-Solat (`www.e-solat.gov.my`) for the same zone as fallback
+- **Time zone**: times are shown in Malaysia time; scheduling uses timestamps
 - **Web Audio API**: Volume boosting beyond 100%
 
 ### Storage
@@ -150,7 +153,7 @@ All JAKIM zones across Malaysia:
 - **Persistent Settings**: Location and preferences saved
 
 ### Background Tasks
-- **Prayer Time Updates**: Every hour
+- **Prayer Time Updates**: Checked every 30 minutes, refetched when data is from another day, another zone or older than 6 hours (failed fetches retry after 5 minutes)
 - **Prayer Checks**: Refresh frequently for accuracy
 - **Warning Checks**: Every minute for advance notifications
 - **Badge Updates**: Refresh frequently
@@ -164,8 +167,9 @@ All JAKIM zones across Malaysia:
 ### Setup
 1. Clone repository
 2. Make changes to files
-3. Load in Firefox (`about:debugging`)
-4. Test functionality
+3. Run the unit tests: `node --test tests/*.test.js` (Node 18+)
+4. Load in Firefox (`about:debugging`)
+5. Test functionality
 
 ### Key Files to Modify
 - `background.js`: Core logic, alarms, notifications
@@ -175,9 +179,10 @@ All JAKIM zones across Malaysia:
 
 ## 📝 Version
 
-**Current Version**: 5.2
+**Current Version**: 5.3
 
 **Latest Updates**:
+- Correct adzan volume (100% = normal), zone-accurate fallback, fewer permissions (see changelog.txt)
 - Dynamic Hijri month greeting (Malaysia timezone)
 - 150 contextual Quran and hadith reminder combinations across the five prayers
 - Icon badge showing next prayer

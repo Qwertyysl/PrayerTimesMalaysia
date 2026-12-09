@@ -1,182 +1,280 @@
 /**
- * Prayer Times Calculator using Aladhan API as fallback
+ * Shared prayer-times helpers used by the background page, popup and options.
+ *
+ * Times are fetched for the user's JAKIM zone and stored both as display
+ * strings (e.g. "1:02 PM") and as epoch timestamps. Scheduling always uses the
+ * timestamps, so it does not depend on how a browser formats times or on the
+ * computer's time zone. Display strings are always in Malaysia time.
  */
+(function(global) {
+  'use strict';
 
-// Export functions directly for easier importing
-const PrayerTimesCalculator = {
-  /**
-   * Calculate prayer times for selected location using JAKIM API
-   * @param {string} locationCode - JAKIM location code (e.g., 'trg01')
-   * @returns {Promise<Object>} Prayer times
-   */
-  getPrayerTimes: async function(locationCode = 'trg01') {
+  const TIME_ZONE = 'Asia/Kuala_Lumpur';
+  const DEFAULT_LOCATION = 'trg01';
+  const LOCATION_PATTERN = /^[a-z]{3}\d{2}$/;
+  const FETCH_TIMEOUT_MS = 15000;
+  const MAX_DATA_AGE_HOURS = 6;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  const PRAYERS = [
+    { key: 'subuh', name: 'Subuh', api: 'fajr' },
+    { key: 'zohor', name: 'Zohor', api: 'dhuhr' },
+    { key: 'asar', name: 'Asar', api: 'asr' },
+    { key: 'maghrib', name: 'Maghrib', api: 'maghrib' },
+    { key: 'isha', name: 'Isyak', api: 'isha' }
+  ];
+
+  const dateFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric'
+  });
+  const timeFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true
+  });
+
+  function normalizeLocation(code) {
+    const value = String(code || '').trim().toLowerCase();
+    return LOCATION_PATTERN.test(value) ? value : DEFAULT_LOCATION;
+  }
+
+  // Calendar date (year, month, day) in Malaysia for the given instant.
+  function getMalaysiaDateParts(date = new Date()) {
+    const parts = dateFormatter.formatToParts(date);
+    const get = (type) => Number((parts.find((p) => p.type === type) || {}).value);
+    return { year: get('year'), month: get('month'), day: get('day') };
+  }
+
+  function getDateKey(date = new Date()) {
+    const { year, month, day } = getMalaysiaDateParts(date);
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  // Display string such as "1:02 PM". Any special whitespace some browsers
+  // emit (e.g. U+202F) is normalised to a plain space.
+  function formatTime(timestampMs) {
+    return timeFormatter.format(new Date(timestampMs)).replace(/\s+/g, ' ');
+  }
+
+  // Accepts "5:40 AM", "5:40 PM", "13:02" and "13:02:00".
+  function parseTime(value) {
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const match = /^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?\s*$/.exec(value);
+    if (!match) {
+      return null;
+    }
+    let hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const period = match[3] ? match[3].toUpperCase() : null;
+
+    if (period) {
+      if (hours < 1 || hours > 12) {
+        return null;
+      }
+      if (period === 'PM' && hours !== 12) {
+        hours += 12;
+      } else if (period === 'AM' && hours === 12) {
+        hours = 0;
+      }
+    }
+    if (hours > 23 || minutes > 59) {
+      return null;
+    }
+    return { hours, minutes };
+  }
+
+  // Epoch ms for a Malaysia wall-clock time on the given YYYY-MM-DD date.
+  // Malaysia has no daylight saving, so the offset is always +08:00.
+  function malaysiaWallClockToTimestamp(dateKey, hours, minutes) {
+    const hh = String(hours).padStart(2, '0');
+    const mm = String(minutes).padStart(2, '0');
+    return Date.parse(`${dateKey}T${hh}:${mm}:00+08:00`);
+  }
+
+  async function fetchJson(url) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
     try {
-      // First try the original JAKIM API
-      try {
-        const response = await fetch(`https://api.waktusolat.app/v2/solat/${locationCode}`);
-        
-        if (!response.ok) {
-          throw new Error(`JAKIM API request failed with status ${response.status}`);
-        }
-        
-        const data = await response.json();
-        
-        // Get today's date
-        const today = new Date();
-        const todayDay = today.getDate();
-        
-        // Find today's prayer times in the response
-        const todayData = data.prayers.find(day => day.day === todayDay);
-        
-        if (!todayData) {
-          throw new Error('No prayer times found for today in JAKIM API');
-        }
-        
-        // Convert timestamps to 12-hour format times
-        const formatTime12Hour = (timestamp) => {
-          const date = new Date(timestamp * 1000);
-          return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-        };
-        
-        // Return the prayer times in our expected format
-        return {
-          subuh: formatTime12Hour(todayData.fajr),
-          zohor: formatTime12Hour(todayData.dhuhr),
-          asar: formatTime12Hour(todayData.asr),
-          maghrib: formatTime12Hour(todayData.maghrib),
-          isha: formatTime12Hour(todayData.isha),
-          date: `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, '0')}-${todayDay.toString().padStart(2, '0')}`
-        };
-      } catch (jakimError) {
-        console.warn('JAKIM API failed, falling back to Aladhan API:', jakimError);
-        // Fallback to Aladhan API
-        const response = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Kuala+Terengganu&country=Malaysia&method=3');
-        
-        if (!response.ok) {
-          throw new Error(`Aladhan API request failed with status ${response.status}`);
-        }
-        
-        const data = await response.json();
-        
-        if (data.code !== 200) {
-          throw new Error('Aladhan API returned an error: ' + data.status);
-        }
-        
-        const timings = data.data.timings;
-        
-        // Return the prayer times in our expected format
-        return {
-          subuh: timings.Fajr,
-          zohor: timings.Dhuhr,
-          asar: timings.Asr,
-          maghrib: timings.Maghrib,
-          isha: timings.Isha,
-          date: data.data.date.readable
-        };
+      const response = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} from ${new URL(url).host}`);
       }
-    } catch (error) {
-      console.error('Error fetching prayer times:', error);
-      throw error;
+      return await response.json();
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
     }
-  },
-  
+  }
+
+  function buildPrayerTimes(timestamps, location, dateKey, source) {
+    const result = { timestamps: {}, date: dateKey, location, source };
+    for (const prayer of PRAYERS) {
+      const ts = timestamps[prayer.key];
+      if (!Number.isFinite(ts)) {
+        throw new Error(`Missing ${prayer.name} time from ${source}`);
+      }
+      result.timestamps[prayer.key] = ts;
+      result[prayer.key] = formatTime(ts);
+    }
+    return result;
+  }
+
+  // Primary source: api.waktusolat.app (mirrors JAKIM data, epoch seconds).
+  async function fetchFromWaktuSolat(location, now) {
+    const data = await fetchJson(`https://api.waktusolat.app/v2/solat/${encodeURIComponent(location)}`);
+    const today = getMalaysiaDateParts(now);
+
+    if (!data || !Array.isArray(data.prayers)) {
+      throw new Error('Unexpected response from waktusolat.app');
+    }
+    if ((data.year && Number(data.year) !== today.year) ||
+        (data.month_number && Number(data.month_number) !== today.month)) {
+      throw new Error('waktusolat.app returned a different month');
+    }
+
+    const day = data.prayers.find((item) => Number(item.day) === today.day);
+    if (!day) {
+      throw new Error('No prayer times for today from waktusolat.app');
+    }
+
+    const timestamps = {};
+    for (const prayer of PRAYERS) {
+      timestamps[prayer.key] = Number(day[prayer.api]) * 1000;
+    }
+    return buildPrayerTimes(timestamps, location, getDateKey(now), 'waktusolat.app');
+  }
+
+  // Fallback source: JAKIM's own e-Solat API, for the same zone.
+  async function fetchFromESolat(location, now) {
+    const zone = encodeURIComponent(location.toUpperCase());
+    const data = await fetchJson(
+      `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&zone=${zone}&period=today`
+    );
+    const day = data && Array.isArray(data.prayerTime) ? data.prayerTime[0] : null;
+    if (!day) {
+      throw new Error('Unexpected response from e-Solat');
+    }
+
+    const dateKey = getDateKey(now);
+    const timestamps = {};
+    for (const prayer of PRAYERS) {
+      const parsed = parseTime(day[prayer.api]);
+      timestamps[prayer.key] = parsed
+        ? malaysiaWallClockToTimestamp(dateKey, parsed.hours, parsed.minutes)
+        : NaN;
+    }
+    return buildPrayerTimes(timestamps, location, dateKey, 'JAKIM e-Solat');
+  }
+
   /**
-   * Calculate time remaining until next prayer
-   * @param {Object} prayerTimes - Object containing prayer times
-   * @returns {Object} Next prayer information with countdown
+   * Fetch today's prayer times for a JAKIM zone. Tries waktusolat.app first,
+   * then JAKIM e-Solat. Both are zone-specific, so a fallback never returns
+   * times for a different place. Throws if both fail.
    */
-  getNextPrayer: function(prayerTimes) {
+  async function getPrayerTimes(locationCode = DEFAULT_LOCATION) {
+    const location = normalizeLocation(locationCode);
     const now = new Date();
-    const currentTimeInMinutes = now.getHours() * 60 + now.getMinutes();
-    
-    // Include the required prayers (Subuh, Zohor, Asar, Maghrib, Isha)
-    const prayers = [
-      { name: 'Subuh', time: prayerTimes.subuh },
-      { name: 'Zohor', time: prayerTimes.zohor },
-      { name: 'Asar', time: prayerTimes.asar },
-      { name: 'Maghrib', time: prayerTimes.maghrib },
-      { name: 'Isha', time: prayerTimes.isha }
-    ];
-    
-    // Convert prayer times to minutes (handle 12-hour format)
-    const prayerMinutes = prayers.map(prayer => {
+    const errors = [];
+
+    for (const source of [fetchFromWaktuSolat, fetchFromESolat]) {
       try {
-        // Handle both 12-hour and 24-hour formats
-        let timeStr = prayer.time;
-        let hours, minutes, period;
-        
-        // Check if it's 12-hour format (contains AM/PM)
-        if (timeStr.includes('AM') || timeStr.includes('PM')) {
-          const timeParts = timeStr.split(' ');
-          if (timeParts.length !== 2) {
-            console.error('Invalid 12-hour time format:', timeStr);
-            return 0;
-          }
-          
-          const time = timeParts[0];
-          period = timeParts[1];
-          
-          [hours, minutes] = time.split(':').map(Number);
-          
-          // Convert to 24-hour format
-          if (period === 'PM' && hours !== 12) {
-            hours += 12;
-          } else if (period === 'AM' && hours === 12) {
-            hours = 0;
-          }
-        } else {
-          // Assume it's 24-hour format
-          [hours, minutes] = timeStr.split(':').map(Number);
-        }
-        
-        return hours * 60 + minutes;
+        return await source(location, now);
       } catch (error) {
-        console.error('Error parsing time:', prayer.time, error);
-        return 0;
-      }
-    });
-    
-    // Find next prayer
-    let nextPrayerIndex = -1;
-    for (let i = 0; i < prayerMinutes.length; i++) {
-      if (prayerMinutes[i] > currentTimeInMinutes) {
-        nextPrayerIndex = i;
-        break;
+        errors.push(error && error.message ? error.message : String(error));
       }
     }
-    
-    // If no next prayer today, it's Isha or later, so next is Subuh tomorrow
-    if (nextPrayerIndex === -1) {
-      nextPrayerIndex = 0;
+    throw new Error(`Could not fetch prayer times for ${location.toUpperCase()}: ${errors.join('; ')}`);
+  }
+
+  /**
+   * True when stored data should be refreshed: missing, from an older format,
+   * from another day, for another zone, or older than MAX_DATA_AGE_HOURS.
+   */
+  function isStale(prayerTimes, lastUpdated, locationCode, now = new Date()) {
+    if (!prayerTimes || !lastUpdated || !prayerTimes.timestamps) {
+      return true;
     }
-    
-    // Calculate time remaining
-    let timeRemainingInMinutes;
-    if (nextPrayerIndex === 0 && prayerMinutes[nextPrayerIndex] < currentTimeInMinutes) {
-      // Next prayer is Subuh tomorrow
-      timeRemainingInMinutes = (24 * 60 - currentTimeInMinutes) + prayerMinutes[nextPrayerIndex];
-    } else {
-      timeRemainingInMinutes = prayerMinutes[nextPrayerIndex] - currentTimeInMinutes;
+    if (prayerTimes.date !== getDateKey(now)) {
+      return true;
     }
-    
-    // Convert to hours and minutes
-    const hours = Math.floor(timeRemainingInMinutes / 60);
-    const minutes = timeRemainingInMinutes % 60;
-    
+    if (locationCode && prayerTimes.location !== normalizeLocation(locationCode)) {
+      return true;
+    }
+    const ageHours = (now.getTime() - new Date(lastUpdated).getTime()) / (60 * 60 * 1000);
+    return !(ageHours >= 0 && ageHours <= MAX_DATA_AGE_HOURS);
+  }
+
+  /**
+   * Today's five prayers as [{ key, name, time, timestamp }]. Uses stored
+   * timestamps when they are for today; otherwise (e.g. after midnight while
+   * offline) it places yesterday's wall-clock times on today's date, which is
+   * accurate to within a minute or two.
+   */
+  function getSchedule(prayerTimes, now = new Date()) {
+    if (!prayerTimes) {
+      return [];
+    }
+    const todayKey = getDateKey(now);
+    const useTimestamps = prayerTimes.timestamps && prayerTimes.date === todayKey;
+
+    return PRAYERS.map((prayer) => {
+      let timestamp = useTimestamps ? Number(prayerTimes.timestamps[prayer.key]) : NaN;
+      if (!Number.isFinite(timestamp)) {
+        const parsed = parseTime(prayerTimes[prayer.key]);
+        timestamp = parsed ? malaysiaWallClockToTimestamp(todayKey, parsed.hours, parsed.minutes) : NaN;
+      }
+      if (!Number.isFinite(timestamp)) {
+        return null;
+      }
+      return { key: prayer.key, name: prayer.name, time: formatTime(timestamp), timestamp };
+    }).filter(Boolean);
+  }
+
+  /**
+   * The next prayer after `now`, with the time remaining. After Isyak this is
+   * tomorrow's Subuh (estimated from today's Subuh).
+   */
+  function getNextPrayer(prayerTimes, now = new Date()) {
+    const schedule = getSchedule(prayerTimes, now);
+    if (schedule.length === 0) {
+      return null;
+    }
+    const nowMs = now.getTime();
+    let next = schedule.find((prayer) => prayer.timestamp > nowMs);
+    if (!next) {
+      const first = schedule[0];
+      next = { ...first, timestamp: first.timestamp + DAY_MS, tomorrow: true };
+    }
+    const totalMinutes = Math.max(0, Math.ceil((next.timestamp - nowMs) / 60000));
     return {
-      name: prayers[nextPrayerIndex].name,
-      time: prayers[nextPrayerIndex].time,
-      hours: hours,
-      minutes: minutes,
-      totalMinutes: timeRemainingInMinutes
+      key: next.key,
+      name: next.name,
+      time: next.time,
+      timestamp: next.timestamp,
+      tomorrow: Boolean(next.tomorrow),
+      hours: Math.floor(totalMinutes / 60),
+      minutes: totalMinutes % 60,
+      totalMinutes
     };
   }
-};
 
-// Export for use in other modules
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = PrayerTimesCalculator;
-} else if (typeof window !== 'undefined') {
-  // For browser environments
-  window.PrayerTimesCalculator = PrayerTimesCalculator;
-}
+  const PrayerTimesCalculator = {
+    TIME_ZONE,
+    DEFAULT_LOCATION,
+    PRAYERS: PRAYERS.map((p) => ({ ...p })),
+    normalizeLocation,
+    getDateKey,
+    formatTime,
+    parseTime,
+    getPrayerTimes,
+    isStale,
+    getSchedule,
+    getNextPrayer
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = PrayerTimesCalculator;
+  }
+  global.PrayerTimesCalculator = PrayerTimesCalculator;
+})(typeof globalThis !== 'undefined' ? globalThis : window);

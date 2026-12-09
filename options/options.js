@@ -3,6 +3,14 @@
 // Persistent AudioContext for volume boosting
 let audioContext = null;
 
+// Largest audio file accepted. Files are stored as base64 in extension
+// storage (about a third bigger than the file), so keep them reasonable.
+const MAX_AUDIO_FILE_BYTES = 15 * 1024 * 1024;
+
+// Pausing videos/music inside web pages needs access to those pages. It is an
+// optional permission, requested only when the user turns the feature on.
+const PAGE_ACCESS_PERMISSION = { origins: ['<all_urls>'] };
+
 document.addEventListener('DOMContentLoaded', function() {
   IslamicCalendar.resolveDate().then((hijri) => {
     document.getElementById('islamic-month-label').textContent = `${hijri.monthName} ${hijri.year}H`;
@@ -90,6 +98,23 @@ document.addEventListener('DOMContentLoaded', function() {
   const enableDoaCheckbox = document.getElementById('enable-doa');
   const doaFileGroup = document.getElementById('doa-file-group');
   
+  // permissions.request() must run directly inside the user's click, so it
+  // is called here rather than when the form is saved.
+  const muteTabsCheckbox = document.getElementById('mute-tabs-during-athan');
+  muteTabsCheckbox.addEventListener('change', function() {
+    if (!this.checked) {
+      browser.permissions.remove(PAGE_ACCESS_PERMISSION).catch(() => {});
+      return;
+    }
+    browser.permissions.request(PAGE_ACCESS_PERMISSION).then((granted) => {
+      if (!granted) {
+        showMessage('Without page access, playing tabs will be muted but videos will not be paused.', 'error');
+      }
+    }).catch((error) => {
+      console.error('Error requesting page access:', error);
+    });
+  });
+
   adzanFileInput.addEventListener('change', handleAdzanFileSelect);
   doaFileInput.addEventListener('change', handleDoaFileSelect);
   
@@ -185,6 +210,13 @@ function loadSettings() {
       
     document.getElementById('mute-tabs-during-athan').checked = 
       result.muteTabsDuringAthan || false;
+    if (result.muteTabsDuringAthan) {
+      browser.permissions.contains(PAGE_ACCESS_PERMISSION).then((granted) => {
+        if (!granted) {
+          showMessage('To pause videos during adzan, turn "mute tabs" off and on again to grant page access.', 'error');
+        }
+      }).catch(() => {});
+    }
       
     // Set volume slider (default to max volume 100%)
     const volumeSlider = document.getElementById('adzan-volume');
@@ -235,7 +267,7 @@ async function saveSettings() {
     enableBadge: document.getElementById('enable-badge').checked,
     enableAthan: enableAthan,
     muteTabsDuringAthan: document.getElementById('mute-tabs-during-athan').checked,
-    adzanVolume: parseInt(document.getElementById('adzan-volume').value),
+    adzanVolume: Math.min(600, Math.max(0, Number.parseInt(document.getElementById('adzan-volume').value, 10) || 0)),
     developerMode: document.getElementById('developer-mode').checked,
     appTheme: document.getElementById('theme-select') ? document.getElementById('theme-select').value : 'classic'
   };
@@ -400,6 +432,13 @@ async function handleAdzanFileSelect(event) {
   const file = event.target.files[0];
   if (!file) return;
   
+  const problem = validateAudioFile(file);
+  if (problem) {
+    showMessage(problem, 'error');
+    event.target.value = '';
+    return;
+  }
+  
   try {
     // Convert file to base64
     const base64 = await fileToBase64(file);
@@ -427,6 +466,13 @@ async function handleDoaFileSelect(event) {
   const file = event.target.files[0];
   if (!file) return;
   
+  const problem = validateAudioFile(file);
+  if (problem) {
+    showMessage(problem, 'error');
+    event.target.value = '';
+    return;
+  }
+  
   try {
     // Convert file to base64
     const base64 = await fileToBase64(file);
@@ -447,6 +493,18 @@ async function handleDoaFileSelect(event) {
     console.error('Error uploading doa file:', error);
     showMessage('Error uploading doa file: ' + error.message, 'error');
   }
+}
+
+// Returns an error message, or null if the file can be used
+function validateAudioFile(file) {
+  if (file.type && !file.type.startsWith('audio/')) {
+    return 'Please choose an audio file (e.g. MP3, M4A, OGG).';
+  }
+  if (file.size > MAX_AUDIO_FILE_BYTES) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    return `File is too large (${sizeMb} MB). Please use a file under 15 MB.`;
+  }
+  return null;
 }
 
 // Convert file to base64
@@ -604,10 +662,10 @@ async function playAdzanSound() {
     // Create audio element from base64 data
     testAudio = new Audio(adzanFileData);
     
-    // Set volume (convert percentage to 0.0-6.0 range for up to 600% boost)
+    // Volume is a percentage from 0 to 600: 100% = normal, above that is a
+    // Web Audio boost (up to 6x).
     try {
-      // Convert 0-100% to 0.0-6.0 for up to 600% volume boost
-      const volumeMultiplier = Math.min(6.0, Math.max(0.0, (adzanVolume / 100) * 6));
+      const volumeMultiplier = Math.min(6.0, Math.max(0.0, Number(adzanVolume) / 100));
       testAudio.volume = volumeMultiplier > 1.0 ? 1.0 : volumeMultiplier; // HTML5 audio max is 1.0
       
       // If volume boost is requested (>100%), use Web Audio API for boosting

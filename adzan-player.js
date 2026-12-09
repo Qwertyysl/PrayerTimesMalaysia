@@ -13,7 +13,14 @@ let playbackWatchdog = null;   // Interval that recovers playback after minimize
 
 // Parse URL parameters
 const urlParams = new URLSearchParams(window.location.search);
-const adzanVolume = parseInt(urlParams.get('volume')) || 100;
+// Volume is a percentage from 0 to 600 (the options slider). 100% = normal
+// loudness, anything above uses Web Audio to boost. 0 must stay 0 (muted).
+const MAX_VOLUME_PERCENT = 600;
+const parsedVolume = Number.parseInt(urlParams.get('volume'), 10);
+const adzanVolume = Number.isFinite(parsedVolume)
+  ? Math.min(MAX_VOLUME_PERCENT, Math.max(0, parsedVolume))
+  : 100;
+const volumeMultiplier = adzanVolume / 100;
 const prayerName = urlParams.get('prayer') || 'Prayer';
 const enableDoa = urlParams.get('enableDoa') === 'true';
 
@@ -154,9 +161,7 @@ async function playAdzan() {
     audio = new Audio(result.adzanFileData);
     audio.preload = 'auto';
 
-    // Set volume with boosting if needed
-    const volumeMultiplier = Math.min(6.0, Math.max(0.0, (adzanVolume / 100) * 6));
-
+    // Set volume, boosting with Web Audio above 100%
     if (volumeMultiplier > 1.0) {
       // Use Web Audio API for volume boosting
       if (!audioContext) {
@@ -424,8 +429,6 @@ async function playDoa() {
       audio.preload = 'auto';
 
       // Recreate the audio graph with new source
-      const volumeMultiplier = Math.min(6.0, Math.max(0.0, (adzanVolume / 100) * 6));
-
       sourceNode = audioContext.createMediaElementSource(audio);
       gainNode = audioContext.createGain();
       gainNode.gain.value = volumeMultiplier;
