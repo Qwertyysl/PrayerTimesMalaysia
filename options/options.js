@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     browser.permissions.request(PAGE_ACCESS_PERMISSION).then((granted) => {
       if (!granted) {
-        showMessage('Without page access, playing tabs will be muted but videos will not be paused.', 'error');
+        showMessage('Tanpa akses halaman, tab yang berbunyi akan disenyapkan tetapi video tidak dijeda.', 'error');
       }
     }).catch((error) => {
       console.error('Error requesting page access:', error);
@@ -135,30 +135,8 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
-// Listen for storage changes to sync theme across pages
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local') {
-    if (changes.darkMode) {
-      const darkMode = changes.darkMode.newValue;
-      if (darkMode) {
-        document.body.classList.add('dark-mode');
-      } else {
-        document.body.classList.remove('dark-mode');
-      }
-    }
-    
-    if (changes.appTheme) {
-      const appTheme = changes.appTheme.newValue || 'classic';
-      document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
-      document.body.classList.add(`theme-${appTheme}`);
-      
-      const editionText = document.getElementById('edition-text');
-      if (editionText) {
-        editionText.textContent = appTheme === 'raya' ? 'Hari Raya Edition' : (appTheme === 'classic' ? 'Classic Edition' : 'Ramadan Edition');
-      }
-    }
-  }
-});
+// The theme follows changes made in the popup
+AppTheme.watch(null);
 
 // Load settings from storage
 function loadSettings() {
@@ -173,7 +151,8 @@ function loadSettings() {
     'muteTabsDuringAthan',
     'adzanVolume',
     'developerMode',
-    'appTheme'
+    'appTheme',
+    'darkMode'
   ]).then((result) => {
     // Set location (will be set after locations are loaded)
     if (result.selectedLocation) {
@@ -213,7 +192,7 @@ function loadSettings() {
     if (result.muteTabsDuringAthan) {
       browser.permissions.contains(PAGE_ACCESS_PERMISSION).then((granted) => {
         if (!granted) {
-          showMessage('To pause videos during adzan, turn "mute tabs" off and on again to grant page access.', 'error');
+          showMessage('Untuk menjeda video semasa adzan, matikan dan hidupkan semula "Senyapkan tab lain" untuk memberi akses halaman.', 'error');
         }
       }).catch(() => {});
     }
@@ -234,7 +213,11 @@ function loadSettings() {
     // Set theme
     const themeSelect = document.getElementById('theme-select');
     if (themeSelect) {
-      themeSelect.value = result.appTheme || 'classic';
+      themeSelect.value = result.appTheme === 'classic' ? 'biasa' : (result.appTheme || 'auto');
+    }
+    const appearanceSelect = document.getElementById('appearance-select');
+    if (appearanceSelect) {
+      appearanceSelect.value = typeof result.darkMode === 'boolean' ? (result.darkMode ? 'dark' : 'light') : 'system';
     }
   });
 }
@@ -251,12 +234,12 @@ async function saveSettings() {
   const storage = await browser.storage.local.get(['adzanFileData', 'doaFileData']);
   
   if (enableAthan && !storage.adzanFileData) {
-    showMessage('Please upload an adzan sound file before enabling adzan audio', 'error');
+    showMessage('Muat naik fail adzan dahulu sebelum menghidupkan audio adzan.', 'error');
     return;
   }
   
   if (enableDoa && !storage.doaFileData) {
-    showMessage('Please upload a doa sound file before enabling doa playback', 'error');
+    showMessage('Muat naik fail doa dahulu sebelum menghidupkan doa.', 'error');
     return;
   }
   
@@ -269,20 +252,27 @@ async function saveSettings() {
     muteTabsDuringAthan: document.getElementById('mute-tabs-during-athan').checked,
     adzanVolume: Math.min(600, Math.max(0, Number.parseInt(document.getElementById('adzan-volume').value, 10) || 0)),
     developerMode: document.getElementById('developer-mode').checked,
-    appTheme: document.getElementById('theme-select') ? document.getElementById('theme-select').value : 'classic'
+    appTheme: document.getElementById('theme-select').value || 'auto'
   };
+  const appearance = document.getElementById('appearance-select').value;
   
   try {
     await browser.storage.local.set(settings);
+    if (appearance === 'system') {
+      await browser.storage.local.remove('darkMode');
+    } else {
+      await browser.storage.local.set({ darkMode: appearance === 'dark' });
+    }
+    await loadTheme();
     
     // Trigger prayer times update with new location
     browser.runtime.sendMessage({ type: 'updatePrayerTimes' });
     
     // Show success message
-    showMessage('Settings saved successfully!', 'success');
+    showMessage('Tetapan disimpan.', 'success');
   } catch (error) {
     // Show error message
-    showMessage('Error saving settings: ' + error.message, 'error');
+    showMessage('Tak dapat simpan tetapan: ' + error.message, 'error');
   }
 }
 
@@ -454,10 +444,10 @@ async function handleAdzanFileSelect(event) {
     document.getElementById('adzan-file-info').textContent = file.name;
     document.getElementById('adzan-file').style.display = 'none';
     document.getElementById('change-adzan-btn').style.display = 'inline-block';
-    showMessage('Adzan file uploaded successfully!', 'success');
+    showMessage('Fail adzan dimuat naik.', 'success');
   } catch (error) {
     console.error('Error uploading adzan file:', error);
-    showMessage('Error uploading adzan file: ' + error.message, 'error');
+    showMessage('Tak dapat muat naik fail adzan: ' + error.message, 'error');
   }
 }
 
@@ -488,21 +478,21 @@ async function handleDoaFileSelect(event) {
     document.getElementById('doa-file-info').textContent = file.name;
     document.getElementById('doa-file').style.display = 'none';
     document.getElementById('change-doa-btn').style.display = 'inline-block';
-    showMessage('Doa file uploaded successfully!', 'success');
+    showMessage('Fail doa dimuat naik.', 'success');
   } catch (error) {
     console.error('Error uploading doa file:', error);
-    showMessage('Error uploading doa file: ' + error.message, 'error');
+    showMessage('Tak dapat muat naik fail doa: ' + error.message, 'error');
   }
 }
 
 // Returns an error message, or null if the file can be used
 function validateAudioFile(file) {
   if (file.type && !file.type.startsWith('audio/')) {
-    return 'Please choose an audio file (e.g. MP3, M4A, OGG).';
+    return 'Pilih fail audio (contohnya MP3, M4A, OGG).';
   }
   if (file.size > MAX_AUDIO_FILE_BYTES) {
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    return `File is too large (${sizeMb} MB). Please use a file under 15 MB.`;
+    return `Fail terlalu besar (${sizeMb} MB). Guna fail bawah 15 MB.`;
   }
   return null;
 }
@@ -544,12 +534,12 @@ function testAdzan() {
   
   // Start countdown
   countdownInterval = setInterval(() => {
-    countdownDisplay.textContent = `Adzan will play in ${countdown} seconds...`;
+    countdownDisplay.textContent = `Adzan akan bermula dalam ${countdown} saat…`;
     countdown--;
     
     if (countdown < 0) {
       clearInterval(countdownInterval);
-      countdownDisplay.textContent = 'Playing adzan...';
+      countdownDisplay.textContent = 'Adzan sedang dimainkan…';
       
       // Play adzan sound
       playAdzanSound();
@@ -573,9 +563,9 @@ function stopAdzan() {
   if (testAudio) {
     testAudio.pause();
     testAudio = null;
-    countdownDisplay.textContent = 'Adzan stopped!';
+    countdownDisplay.textContent = 'Adzan dihentikan.';
   } else {
-    countdownDisplay.textContent = 'Adzan was not playing.';
+    countdownDisplay.textContent = 'Adzan tidak sedang dimainkan.';
   }
   
   // Unmute tabs immediately
@@ -591,39 +581,39 @@ async function testTabMuteUnmute() {
   const testMuteUnmuteBtn = document.getElementById('test-mute-unmute-btn');
 
   if (muteUnmuteTestTimeout) {
-    countdownDisplay.textContent = 'Mute/unmute test is already running...';
+    countdownDisplay.textContent = 'Ujian senyap sedang berjalan…';
     return;
   }
 
   if (countdownInterval || testAudio) {
-    countdownDisplay.textContent = 'Stop the Adzan test before testing tab mute/unmute.';
+    countdownDisplay.textContent = 'Hentikan ujian adzan dahulu.';
     return;
   }
 
   try {
     testMuteUnmuteBtn.disabled = true;
-    countdownDisplay.textContent = 'Finding audible tabs to mute...';
+    countdownDisplay.textContent = 'Mencari tab yang berbunyi…';
 
     muteUnmuteTestTabs = await muteAudibleTabsExcludingCurrentTab();
 
     if (muteUnmuteTestTabs.length === 0) {
-      countdownDisplay.textContent = 'No other audible tabs found to test.';
+      countdownDisplay.textContent = 'Tiada tab lain yang berbunyi.';
       testMuteUnmuteBtn.disabled = false;
       return;
     }
 
-    countdownDisplay.textContent = `Muted ${muteUnmuteTestTabs.length} tab(s). Unmuting in 5 seconds...`;
+    countdownDisplay.textContent = `${muteUnmuteTestTabs.length} tab disenyapkan. Dibunyikan semula dalam 5 saat…`;
 
     muteUnmuteTestTimeout = setTimeout(async () => {
       await unmuteSpecificTabs(muteUnmuteTestTabs);
-      countdownDisplay.textContent = `Unmuted ${muteUnmuteTestTabs.length} tab(s). Test completed.`;
+      countdownDisplay.textContent = `${muteUnmuteTestTabs.length} tab dibunyikan semula. Ujian selesai.`;
       muteUnmuteTestTabs = [];
       muteUnmuteTestTimeout = null;
       testMuteUnmuteBtn.disabled = false;
     }, 5000);
   } catch (error) {
     console.error('Error running mute/unmute test:', error);
-    countdownDisplay.textContent = 'Mute/unmute test failed.';
+    countdownDisplay.textContent = 'Ujian senyap gagal.';
     muteUnmuteTestTabs = [];
     if (muteUnmuteTestTimeout) {
       clearTimeout(muteUnmuteTestTimeout);
@@ -649,7 +639,7 @@ async function playAdzanSound() {
     
     // Check if adzan file is uploaded
     if (!adzanFileData) {
-      showMessage('Please upload an adzan sound file first', 'error');
+      showMessage('Muat naik fail adzan dahulu.', 'error');
       finishTestAdzan();
       return;
     }
@@ -716,7 +706,7 @@ async function playAdzanSound() {
     
   } catch (error) {
     console.error('Error playing adzan sound:', error);
-    showMessage('Error playing adzan sound: ' + error.message, 'error');
+    showMessage('Tak dapat memainkan adzan: ' + error.message, 'error');
     finishTestAdzan();
   }
 }
@@ -799,7 +789,7 @@ function finishTestAdzan() {
   const stopBtn = document.getElementById('stop-adzan-btn');
   
   // Update display
-  countdownDisplay.textContent = 'Adzan finished!';
+  countdownDisplay.textContent = 'Adzan selesai.';
   
   // Schedule automatic unmuting in 10 seconds
   if (unmuteTimeout) {
@@ -808,7 +798,7 @@ function finishTestAdzan() {
   
   unmuteTimeout = setTimeout(() => {
     unmuteTestTabs();
-    countdownDisplay.textContent = 'Tabs unmuted automatically after 10 seconds.';
+    countdownDisplay.textContent = 'Tab dibunyikan semula selepas 10 saat.';
   }, 10000); // 10 seconds
   
   // Re-enable test button and hide stop button
@@ -819,27 +809,7 @@ function finishTestAdzan() {
   testAudio = null;
 }
 
-// Load theme from storage
-async function loadTheme() {
-  try {
-    const result = await browser.storage.local.get(['darkMode', 'appTheme']);
-    const darkMode = result.darkMode || false;
-    const appTheme = result.appTheme || 'classic';
-    
-    document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
-    document.body.classList.add(`theme-${appTheme}`);
-    
-    const editionText = document.getElementById('edition-text');
-    if (editionText) {
-      editionText.textContent = appTheme === 'raya' ? 'Hari Raya Edition' : (appTheme === 'classic' ? 'Classic Edition' : 'Ramadan Edition');
-    }
-    
-    if (darkMode) {
-      document.body.classList.add('dark-mode');
-    } else {
-      document.body.classList.remove('dark-mode');
-    }
-  } catch (error) {
-    console.error('Error loading theme:', error);
-  }
+// Apply the current theme
+function loadTheme() {
+  return AppTheme.apply().catch((error) => console.error('Error loading theme:', error));
 }

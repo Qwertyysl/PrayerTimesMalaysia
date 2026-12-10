@@ -1,374 +1,101 @@
-@import url('../fonts/outfit.css');
-
-:root {
-  --bg-color: #faf7f2;
-  --text-main: #2c3e50;
-  --text-muted: #667584;
-  --card-bg: #ffffff;
-  --primary-color: #0d5c46;
-  --primary-dark: #083c2d;
-  --accent-gold: #d4af37;
-  --rad-border: rgba(212, 175, 55, 0.4);
-  --glass-bg: rgba(255, 255, 255, 0.85);
-  --shadow-sm: 0 4px 6px rgba(0,0,0,0.04);
-  --shadow-md: 0 8px 15px rgba(0,0,0,0.08);
-  --shadow-lg: 0 15px 30px rgba(13, 92, 70, 0.1);
-}
-
-body.dark-mode {
-  --bg-color: #0b1120;
-  --text-main: #f8f9fa;
-  --text-muted: #a0aec0;
-  --card-bg: #151e32;
-  --primary-color: #20b2aa;
-  --primary-dark: #12817a;
-  --accent-gold: #e5c158;
-  --rad-border: rgba(229, 193, 88, 0.3);
-  --glass-bg: rgba(21, 30, 50, 0.85);
-  --shadow-sm: 0 4px 6px rgba(0,0,0,0.2);
-  --shadow-md: 0 8px 15px rgba(0,0,0,0.3);
-  --shadow-lg: 0 15px 30px rgba(0, 0, 0, 0.4);
-}
-
-/* Theme overrides */
-body.theme-classic {
-  --primary-color: #2980b9;
-  --primary-dark: #1f618d;
-  --accent-gold: #f39c12;
-}
-
-body.theme-classic.dark-mode {
-  --primary-color: #3498db;
-  --primary-dark: #2980b9;
-  --accent-gold: #f1c40f;
-}
-
-body.theme-raya {
-  --primary-color: #27ae60;
-  --primary-dark: #1e8449;
-  --accent-gold: #f1c40f;
-  --rad-border: rgba(39, 174, 96, 0.4);
-}
-
-body.theme-raya.dark-mode {
-  --primary-color: #2ecc71;
-  --primary-dark: #27ae60;
-  --accent-gold: #f39c12;
-  --rad-border: rgba(46, 204, 113, 0.2);
-}
-/* Theme Ramadhan uses default colors */
-
 body {
   width: 320px;
-  margin: 0;
-  padding: 0;
-  font-family: 'Outfit', sans-serif;
-  background-color: var(--bg-color);
-  color: var(--text-main);
-  transition: all 0.3s ease;
   overflow-x: hidden;
 }
 
-.app-wrapper {
-  position: relative;
-  padding: 16px;
-  min-height: 480px;
-  z-index: 1;
-}
-
-.app-wrapper::before {
-  content: '';
-  position: absolute;
-  top: -50px;
-  left: -50px;
-  width: 150px;
-  height: 150px;
-  background: radial-gradient(circle, var(--accent-gold) 0%, transparent 70%);
-  opacity: 0.15;
-  z-index: -1;
-  filter: blur(20px);
-}
-.app-wrapper::after {
-  content: '';
-  position: absolute;
-  bottom: -50px;
-  right: -50px;
-  width: 200px;
-  height: 200px;
-  background: radial-gradient(circle, var(--primary-color) 0%, transparent 70%);
-  opacity: 0.15;
-  z-index: -1;
-  filter: blur(30px);
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.welcome-text {
+.popup {
+  padding: 20px 22px 18px;
   display: flex;
   flex-direction: column;
+  gap: 20px;
 }
 
-#welcome-message {
-  font-weight: 700;
-  font-size: 1.2rem;
-  color: var(--primary-color);
-  letter-spacing: -0.5px;
-}
-
-.date-info {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-weight: 500;
-  margin-top: 2px;
-}
-
-.clock-wrapper {
-  background: var(--card-bg);
-  padding: 6px 12px;
-  border-radius: 20px;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--rad-border);
-}
-
-.clock {
-  font-weight: 700;
-  color: var(--accent-gold);
-  font-size: 0.95rem;
-}
-
-.clock .ampm {
-  font-size: 0.7rem;
-  margin-left: 2px;
-}
-
-.location-header h1 {
-  font-size: 0.9rem;
-  font-weight: 600;
-  margin: 0 0 16px 0;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
+.top {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-#location-code {
-  background: var(--primary-color);
-  color: white;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.next-prayer-card {
-  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
-  color: white;
-  border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 20px;
-  box-shadow: var(--shadow-lg);
-  position: relative;
-  overflow: hidden;
-}
-
-.next-prayer-card::before {
-  content: '☪';
-  position: absolute;
-  right: -10px;
-  top: -10px;
-  font-size: 80px;
-  color: rgba(255,255,255,0.05);
-  line-height: 1;
-}
-
-.np-label {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  opacity: 0.8;
-  margin-bottom: 8px;
-}
-
-.np-details {
+.greeting {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.np-name {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--accent-gold);
-}
-
-.np-time {
-  font-size: 1.4rem;
+.greeting-title {
+  font-size: 13px;
   font-weight: 600;
 }
 
-.np-countdown {
-  background: rgba(0,0,0,0.2);
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 0.85rem;
+.greeting-sub {
+  font-size: 12px;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.countdown {
+  font-size: 72px;
+  line-height: 0.95;
+}
+
+.hero-line {
+  font-size: 16px;
   font-weight: 500;
-  backdrop-filter: blur(5px);
-  text-align: center;
 }
 
-#countdown {
-  font-weight: 700;
-  color: var(--accent-gold);
-  margin-left: 6px;
-  font-size: 1rem;
-}
-
-.prayer-list {
-  background: var(--card-bg);
-  border-radius: 16px;
-  padding: 12px 16px;
-  box-shadow: var(--shadow-md);
-  margin-bottom: 20px;
-  border: 1px solid rgba(0,0,0,0.05);
-}
-
-body.dark-mode .prayer-list {
-  border-color: rgba(255,255,255,0.05);
-}
-
-.prayer-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid rgba(0,0,0,0.05);
-}
-
-body.dark-mode .prayer-row {
-  border-bottom-color: rgba(255,255,255,0.05);
-}
-
-.prayer-row:last-child {
-  border-bottom: none;
-}
-
-.p-name {
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.p-time {
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-.button-row {
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.action-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: var(--card-bg);
-  color: var(--text-main);
-  border: 1px solid var(--rad-border);
-  border-radius: 12px;
-  padding: 10px;
-  font-family: inherit;
+.hero-line strong {
+  color: var(--accent-text);
   font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: var(--shadow-sm);
 }
 
-.action-btn:hover {
-  background: var(--primary-color);
-  color: white;
-  border-color: var(--primary-color);
-  transform: translateY(-2px);
-}
-
-.action-btn svg {
-  opacity: 0.8;
-}
-
-.icon-btn {
-  flex: 0 0 auto;
-  width: 42px;
-  padding: 0;
-  font-size: 1.1rem;
+.date-line {
+  font-size: 12px;
 }
 
 .adzan-status {
-  background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-  color: white;
-  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
   border-radius: 12px;
-  margin-bottom: 20px;
-  text-align: center;
-  box-shadow: 0 8px 20px rgba(231, 76, 60, 0.3);
-  animation: pulse-danger 2s infinite;
+  background: var(--chip);
+  font-size: 13px;
 }
 
-@keyframes pulse-danger {
-  0%, 100% { transform: scale(1); box-shadow: 0 8px 20px rgba(231, 76, 60, 0.3); }
-  50% { transform: scale(1.02); box-shadow: 0 12px 25px rgba(231, 76, 60, 0.5); }
-}
-
-.adzan-playing {
-  font-weight: 700;
-  font-size: 1.1rem;
-  margin-bottom: 8px;
-}
-
-.adzan-countdown {
-  font-size: 2rem;
-  font-weight: 700;
-  font-family: monospace;
-  margin-bottom: 12px;
-}
-
-.stop-adzan-btn {
-  background: white;
-  color: #c0392b;
-  border: none;
-  padding: 8px 20px;
-  border-radius: 20px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.stop-adzan-btn:hover {
-  transform: scale(1.05);
-}
-
-.warning {
-  background: rgba(243, 156, 18, 0.1);
-  color: #d35400;
-  border: 1px solid rgba(243, 156, 18, 0.3);
-  padding: 10px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  text-align: center;
-  font-size: 0.85rem;
+.adzan-title {
   font-weight: 600;
 }
 
-body.dark-mode .warning {
-  color: #f39c12;
+#adzan-countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.actions .btn {
+  flex: 1;
+  padding: 0 10px;
+}
+
+.actions .btn.icon {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.actions .btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
 }

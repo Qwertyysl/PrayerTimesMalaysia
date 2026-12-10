@@ -59,37 +59,83 @@ showRandomReminder().catch((error) => {
 });
 
 // Update UI with prayer name
-document.getElementById('prayer-name').textContent = `Solat ${normalizedPrayerName}`;
+document.getElementById('prayer-name').textContent = normalizedPrayerName;
 
-async function applyThemeFromStorage() {
-  try {
-    const result = await browser.storage.local.get(['darkMode', 'appTheme']);
-    const darkMode = result.darkMode === true;
-    const appTheme = result.appTheme || 'classic';
-    
-    document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
-    document.body.classList.add(`theme-${appTheme}`);
-    document.body.classList.toggle('dark-mode', darkMode);
-  } catch (error) {
-    console.error('Error applying theme in adzan player:', error);
-  }
+// Theme and the day line ---------------------------------------------------
+let playerHijri = null;
+try {
+  playerHijri = IslamicCalendar.getDate();
+} catch (error) {
+  playerHijri = null;
 }
 
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local') {
-    if (changes.darkMode) {
-      document.body.classList.toggle('dark-mode', changes.darkMode.newValue === true);
-    }
-    
-    if (changes.appTheme) {
-      const appTheme = changes.appTheme.newValue || 'classic';
-      document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
-      document.body.classList.add(`theme-${appTheme}`);
-    }
-  }
-});
+AppTheme.apply(playerHijri).catch((error) => console.error('Error applying theme in adzan player:', error));
+AppTheme.watch(null, () => playerHijri);
 
-applyThemeFromStorage();
+const DAY_NAMES = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+const MONTH_NAMES = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos',
+  'September', 'Oktober', 'November', 'Disember'];
+
+// Show the prayer's time, today's date and the five prayers on one line.
+async function renderDay() {
+  const stored = await browser.storage.local.get(['prayerTimes', 'selectedLocation']);
+  const now = new Date();
+  const location = PrayerTimesCalculator.normalizeLocation(stored.selectedLocation);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: PrayerTimesCalculator.TIME_ZONE, weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric'
+  }).formatToParts(now);
+  const get = (type) => (parts.find((p) => p.type === type) || {}).value;
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  const hijri = playerHijri ? ` · ${IslamicCalendar.formatDate(playerHijri)}` : '';
+  document.getElementById('date-line').textContent =
+    `${DAY_NAMES[weekday]}, ${get('day')} ${MONTH_NAMES[Number(get('month')) - 1]} ${get('year')}${hijri} · ${location.toUpperCase()}`;
+
+  if (playerHijri && playerHijri.month === 9 && normalizedPrayerName === 'Maghrib') {
+    document.querySelector('.player-kicker').textContent = 'Masuk waktu · Selamat berbuka';
+  }
+
+  const schedule = PrayerTimesCalculator.getSchedule(stored.prayerTimes, now);
+  if (schedule.length === 0) {
+    return;
+  }
+
+  const current = schedule.find((p) => PrayerReminders.normalizePrayerName(p.name) === normalizedPrayerName);
+  if (current) {
+    const t = PrayerTimesCalculator.formatMalayTime(current.timestamp);
+    document.getElementById('prayer-time').textContent = `${t.time} ${t.period}`;
+  }
+
+  const dayStart = schedule[0].timestamp - 2 * 60 * 60 * 1000;
+  const dayEnd = schedule[schedule.length - 1].timestamp + 2 * 60 * 60 * 1000;
+  const span = dayEnd - dayStart;
+  const line = document.getElementById('day-line');
+  const nodes = schedule.map((prayer, index) => {
+    const node = document.createElement('div');
+    const isCurrent = current && prayer.key === current.key;
+    const isPast = current ? prayer.timestamp < current.timestamp : prayer.timestamp < now.getTime();
+    node.className = `day-node${isCurrent ? ' current' : ''}${isPast ? ' past' : ''}${index % 2 ? ' low' : ''}`;
+    node.style.left = `${((prayer.timestamp - dayStart) / span) * 100}%`;
+    const dot = document.createElement('span');
+    dot.className = 'day-dot';
+    const label = document.createElement('span');
+    label.className = 'day-label';
+    label.textContent = `${prayer.name} ${PrayerTimesCalculator.formatMalayTime(prayer.timestamp).time}`;
+    node.append(dot, label);
+    return node;
+  });
+  const fill = document.createElement('div');
+  fill.className = 'day-fill';
+  const reference = current ? current.timestamp : now.getTime();
+  fill.style.width = `${Math.min(100, Math.max(0, ((reference - dayStart) / span) * 100))}%`;
+  line.replaceChildren(fill, ...nodes);
+}
+
+renderDay().catch((error) => console.error('Error rendering day line:', error));
+IslamicCalendar.resolveDate().then((hijri) => {
+  playerHijri = hijri;
+  AppTheme.apply(hijri).catch(() => {});
+  return renderDay();
+}).catch(() => {});
 
 // --- Playback resilience -------------------------------------------------
 // When the browser window is minimized (or the player tab is hidden), the
@@ -150,7 +196,7 @@ async function playAdzan() {
     const result = await browser.storage.local.get(['adzanFileData']);
 
     if (!result.adzanFileData) {
-      document.getElementById('status').textContent = 'No adzan file uploaded';
+      document.getElementById('status').textContent = 'Tiada fail adzan dimuat naik. Tambah satu di Tetapan.';
       setTimeout(() => {
         window.close();
       }, 3000);
@@ -181,10 +227,10 @@ async function playAdzan() {
       gainNode.connect(audioContext.destination);
 
       audio.volume = 1.0;
-      document.getElementById('volume-info').textContent = `Volume: ${adzanVolume}% (Boosted)`;
+      document.getElementById('volume-info').textContent = `Kelantangan ${adzanVolume}%`;
     } else {
       audio.volume = volumeMultiplier;
-      document.getElementById('volume-info').textContent = `Volume: ${adzanVolume}%`;
+      document.getElementById('volume-info').textContent = `Kelantangan ${adzanVolume}%`;
     }
 
     // Handle audio end
@@ -220,7 +266,7 @@ async function playAdzan() {
     // Use a wall-clock deadline rather than chained setTimeout calls so the
     // delay stays accurate even if timers are throttled while minimized.
     console.log('Respect mode: Waiting 5 seconds before playing adzan...');
-    document.getElementById('status').textContent = '🤲 Respect Mode - Preparing...';
+    document.getElementById('status').textContent = 'Bersedia…';
 
     const respectDeadline = Date.now() + 5000;
     while (!isStopped) {
@@ -246,7 +292,7 @@ async function playAdzan() {
     console.log('Audio playing successfully');
     startTime = Date.now();
 
-    document.getElementById('status').textContent = '🔊 Playing Adzan';
+    document.getElementById('status').textContent = 'Adzan sedang berkumandang';
 
     // Notify background script that adzan started with duration
     browser.runtime.sendMessage({
@@ -262,7 +308,7 @@ async function playAdzan() {
 
   } catch (error) {
     console.error('Error playing adzan:', error);
-    document.getElementById('status').textContent = 'Error: ' + error.message;
+    document.getElementById('status').textContent = 'Ralat: ' + error.message;
 
     notifyFinished();
 
@@ -292,7 +338,7 @@ function onAdzanEnded() {
 
 function onAdzanError(error) {
   console.error('Audio error:', error);
-  document.getElementById('status').textContent = 'Error playing adzan';
+  document.getElementById('status').textContent = 'Tak dapat memainkan adzan';
   notifyFinished();
   setTimeout(() => { window.close(); }, 3000);
 }
@@ -310,7 +356,8 @@ function completeAndClose() {
   isStopped = true;
   isPlaybackPhase = false;
   stopPlaybackWatchdog();
-  document.getElementById('status').textContent = 'Completed';
+  document.getElementById('status').textContent = 'Selesai';
+  setProgress(1);
   document.getElementById('countdown').textContent = '00:00';
   notifyFinished();
   setTimeout(() => { window.close(); }, 3000);
@@ -340,7 +387,15 @@ function startCountdown() {
 
     document.getElementById('countdown').textContent =
       `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    setProgress(duration > 0 ? currentTime / duration : 0);
   }, 1000);
+}
+
+function setProgress(fraction) {
+  const fill = document.getElementById('progress-fill');
+  if (fill) {
+    fill.style.width = `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
+  }
 }
 
 // Stop button handler
@@ -375,7 +430,7 @@ function stopAdzan() {
     gainNode = null;
   }
 
-  document.getElementById('status').textContent = 'Adzan stopped';
+  document.getElementById('status').textContent = 'Adzan dihentikan';
   document.getElementById('countdown').textContent = '00:00';
 
   notifyFinished();
@@ -398,8 +453,8 @@ async function playDoa() {
     // Pause the resilience helpers while we swap the audio element so the
     // watchdog doesn't try to play a half-initialized doa source.
     isPlaybackPhase = false;
-    document.getElementById('status').textContent = '🤲 Playing Doa';
-    document.getElementById('prayer-name').textContent = 'Doa Selepas Azan';
+    document.getElementById('status').textContent = 'Doa selepas adzan';
+    document.getElementById('prayer-name').textContent = 'Doa';
 
     // Get custom doa file from storage
     const result = await browser.storage.local.get(['doaFileData']);
@@ -487,7 +542,7 @@ async function playDoa() {
 
   } catch (error) {
     console.error('Error playing doa:', error);
-    document.getElementById('status').textContent = 'Error: ' + error.message;
+    document.getElementById('status').textContent = 'Ralat: ' + error.message;
 
     // Clean up audio context on error
     if (audioContext) {
@@ -513,13 +568,12 @@ function onDoaEnded() {
 
 function onDoaError(error) {
   console.error('Doa audio error:', error);
-  document.getElementById('status').textContent = 'Error playing doa';
+  document.getElementById('status').textContent = 'Tak dapat memainkan doa';
   notifyFinished();
   setTimeout(() => { window.close(); }, 3000);
 }
 
 // Start playing when page loads
 window.addEventListener('load', () => {
-  applyThemeFromStorage();
   playAdzan();
 });

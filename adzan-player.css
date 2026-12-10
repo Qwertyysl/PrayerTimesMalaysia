@@ -1,0 +1,236 @@
+html, body {
+  min-height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.player {
+  flex: 1;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.player-kicker {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.player-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+}
+
+.player-hero h1 {
+  margin: 0;
+  font-size: clamp(72px, 11vw, 150px);
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+}
+
+.player-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding-bottom: 10px;
+  min-width: 280px;
+  font-size: 15px;
+}
+
+.player-time {
+  font-size: 40px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  width: 100%;
+  height: 4px;
+  background: var(--rule);
+}
+
+.progress-fill {
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+
+/* Today's prayers on one horizontal line */
+.day-line {
+  position: relative;
+  height: 76px;
+}
+
+.day-line::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  height: 2px;
+  background: var(--rule);
+}
+
+.day-fill {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.day-node {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.day-dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--bg);
+}
+
+.day-node.past .day-dot {
+  background: var(--ink);
+}
+
+.day-node.past .day-label {
+  color: var(--muted);
+}
+
+.day-node.current .day-dot {
+  width: 20px;
+  height: 20px;
+  margin-top: -2px;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.day-node.current .day-label {
+  font-weight: 600;
+}
+
+.day-node.low .day-label {
+  margin-top: 22px;
+}
+
+.day-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.player-bottom {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+  margin-top: auto;
+}
+
+.reminder {
+  flex: 1;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: var(--chip);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reminder-label {
+  font-size: 13px;
+}
+
+.reminder-text {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.reminder-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.reminder-source {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stop-button {
+  width: 240px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 20px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.stop-button:hover {
+  filter: brightness(0.95);
+}
+
+@media (max-width: 760px) {
+  .player {
+    padding: 32px 24px;
+  }
+  .player-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .player-meta {
+    align-items: flex-start;
+  }
+  .player-bottom {
+    flex-direction: column;
+  }
+  .stop-button {
+    width: 100%;
+    min-height: 72px;
+    flex-direction: row;
+  }
+}

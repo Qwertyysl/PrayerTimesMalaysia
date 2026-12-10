@@ -1,340 +1,362 @@
-// Prayer times popup script
+// Popup: "Garis Hari" layout — a big countdown and the day as one line.
 
-document.addEventListener('DOMContentLoaded', function() {
-  let resolvedIslamicDate = null;
-  let prayerCountdownInterval = null;
-  let currentPrayerTimes = null;
+const Prayer = PrayerTimesCalculator;
 
-  // Load theme
-  loadTheme();
-  
-  // Get DOM elements
-  const subuhTimeElement = document.getElementById('subuh-time');
-  const zohorTimeElement = document.getElementById('zohor-time');
-  const asarTimeElement = document.getElementById('asar-time');
-  const maghribTimeElement = document.getElementById('maghrib-time');
-  const ishaTimeElement = document.getElementById('isha-time');
-  const nextPrayerNameElement = document.getElementById('next-prayer-name');
-  const nextPrayerTimeElement = document.getElementById('next-prayer-time');
-  const countdownElement = document.getElementById('countdown');
-  const refreshButton = document.getElementById('refresh-btn');
-  const settingsButton = document.getElementById('settings-btn');
-  const warningElement = document.getElementById('warning-message');
-  const currentTimeElement = document.getElementById('current-time');
-  const dayNameElement = document.getElementById('day-name');
-  const dateValueElement = document.getElementById('date-value');
-  const hijriDateElement = document.getElementById('hijri-date');
-  const welcomeMessageElement = document.getElementById('welcome-message');
+const DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+const MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos',
+  'September', 'Oktober', 'November', 'Disember'];
+const IMSAK_MINUTES_BEFORE_SUBUH = 10;
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
 
-  // Update clock every second
-  updateClock();
-  setInterval(updateClock, 1000);
-  IslamicCalendar.resolveDate().then((hijri) => {
-    resolvedIslamicDate = hijri;
-    updateClock();
-  }).catch((error) => console.error('Error resolving Islamic date:', error));
+const state = {
+  prayerTimes: null,
+  location: Prayer.DEFAULT_LOCATION,
+  hijri: null,
+  theme: null,
+  error: false
+};
 
-  // Check adzan status
-  checkAdzanStatus();
-  setInterval(checkAdzanStatus, 1000);
+const $ = (id) => document.getElementById(id);
 
-  // Refresh button event listener
-  refreshButton.addEventListener('click', function() {
-    forceRefreshPrayerTimes();
-  });
-  
-  // Settings button event listener
-  settingsButton.addEventListener('click', function() {
-    browser.runtime.openOptionsPage();
-  });
-  
-  // Theme toggle button event listener
-  const themeToggleBtn = document.getElementById('theme-toggle');
-  if (themeToggleBtn) {
-    themeToggleBtn.addEventListener('click', function() {
-      toggleTheme();
+// ---------------------------------------------------------------------------
+// Dates and greetings
+
+function malaysiaDateParts(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: Prayer.TIME_ZONE, weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric'
+  }).formatToParts(date);
+  const get = (type) => (parts.find((p) => p.type === type) || {}).value;
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  return { weekday, day: Number(get('day')), month: Number(get('month')), year: Number(get('year')) };
+}
+
+function gregorianLine(date) {
+  const d = malaysiaDateParts(date);
+  return `${DAYS[d.weekday]}, ${d.day} ${MONTHS[d.month - 1]} ${d.year}`;
+}
+
+function hijriText() {
+  return state.hijri ? IslamicCalendar.formatDate(state.hijri) : '';
+}
+
+function isRamadanToday() {
+  return Boolean(state.hijri && state.hijri.month === 9);
+}
+
+function greetingFor(season) {
+  const hijri = state.hijri;
+  if (season === 'ramadhan') {
+    return {
+      title: 'Ramadan al-Mubarak',
+      sub: hijri && hijri.month === 9 ? `Hari ke-${hijri.day} berpuasa` : hijriText()
+    };
+  }
+  if (season === 'raya') {
+    return {
+      title: 'Selamat Hari Raya Aidilfitri',
+      sub: hijri && hijri.month === 10 ? 'Maaf zahir dan batin' : hijriText()
+    };
+  }
+  return { title: 'Assalamualaikum', sub: hijriText() };
+}
+
+// ---------------------------------------------------------------------------
+// Building the day
+
+/**
+ * Entries for the day line. In Ramadan an Imsak entry is added and
+ * Maghrib/Isyak get "berbuka"/"tarawih" tags.
+ */
+function buildDay(now) {
+  const schedule = Prayer.getSchedule(state.prayerTimes, now);
+  const ramadan = isRamadanToday();
+  const entries = schedule.map((prayer) => ({ ...prayer }));
+
+  if (ramadan && entries.length) {
+    const imsak = entries[0].timestamp - IMSAK_MINUTES_BEFORE_SUBUH * MINUTE;
+    entries.unshift({ key: 'imsak', name: 'Imsak', timestamp: imsak });
+    entries.forEach((entry) => {
+      if (entry.key === 'maghrib') entry.tag = 'berbuka';
+      if (entry.key === 'isha') entry.tag = 'tarawih';
     });
   }
+  return entries;
+}
 
-  // Display prayer times and start the countdown
-  function displayPrayerTimes(times) {
-    subuhTimeElement.textContent = times.subuh || '--:--';
-    zohorTimeElement.textContent = times.zohor || '--:--';
-    asarTimeElement.textContent = times.asar || '--:--';
-    maghribTimeElement.textContent = times.maghrib || '--:--';
-    ishaTimeElement.textContent = times.isha || '--:--';
+/**
+ * What the big countdown counts down to. Normally the next prayer; in
+ * Ramadan, during the fast it counts down to berbuka (Maghrib) and before
+ * dawn to Imsak.
+ */
+function countdownTarget(entries, now) {
+  const nowMs = now.getTime();
+  if (!entries.length) return null;
 
-    currentPrayerTimes = times;
-    updateNextPrayerDisplay();
-
-    // Recalculate every 15 seconds so the "next prayer" moves on by itself
-    // when a prayer time passes while the popup is open.
-    if (prayerCountdownInterval) {
-      clearInterval(prayerCountdownInterval);
+  if (isRamadanToday()) {
+    const imsak = entries.find((e) => e.key === 'imsak');
+    const maghrib = entries.find((e) => e.key === 'maghrib');
+    if (imsak && nowMs < imsak.timestamp) {
+      return { entry: imsak, label: 'imsak', timestamp: imsak.timestamp };
     }
-    prayerCountdownInterval = setInterval(updateNextPrayerDisplay, 15000);
-  }
-
-  function showPrayerTimesError() {
-    subuhTimeElement.textContent = 'Error';
-    zohorTimeElement.textContent = 'Error';
-    asarTimeElement.textContent = 'Error';
-    maghribTimeElement.textContent = 'Error';
-    ishaTimeElement.textContent = 'Error';
-    nextPrayerNameElement.textContent = 'Error';
-    nextPrayerTimeElement.textContent = '--:--';
-    countdownElement.textContent = '--:--';
-  }
-
-  function showLoading() {
-    subuhTimeElement.textContent = 'Loading...';
-    zohorTimeElement.textContent = 'Loading...';
-    asarTimeElement.textContent = 'Loading...';
-    maghribTimeElement.textContent = 'Loading...';
-    ishaTimeElement.textContent = 'Loading...';
-  }
-
-  // Ask the background page to fetch fresh times. It keeps the last good
-  // data if the fetch fails, so whatever comes back is for the right zone.
-  async function requestPrayerTimesFromBackground() {
-    try {
-      const response = await browser.runtime.sendMessage({ type: 'forceUpdatePrayerTimes' });
-      if (response && response.prayerTimes) {
-        displayPrayerTimes(response.prayerTimes);
-        return;
-      }
-    } catch (error) {
-      console.error('Error requesting prayer times from background:', error);
-    }
-    await fetchPrayerTimesFromAPI();
-  }
-
-  // Force refresh prayer times from API via background script
-  async function forceRefreshPrayerTimes() {
-    showLoading();
-    await requestPrayerTimesFromBackground();
-  }
-
-  // Show stored times if they are current, otherwise fetch new ones
-  async function updatePrayerTimes() {
-    try {
-      const result = await browser.storage.local.get(['prayerTimes', 'selectedLocation', 'lastUpdated']);
-      const location = PrayerTimesCalculator.normalizeLocation(result.selectedLocation);
-      document.getElementById('location-code').textContent = `(${location.toUpperCase()})`;
-
-      if (!PrayerTimesCalculator.isStale(result.prayerTimes, result.lastUpdated, location)) {
-        displayPrayerTimes(result.prayerTimes);
-        return;
-      }
-
-      showLoading();
-      await requestPrayerTimesFromBackground();
-    } catch (error) {
-      console.error('Error retrieving prayer times from storage:', error);
-      await fetchPrayerTimesFromAPI();
+    if (maghrib && nowMs < maghrib.timestamp) {
+      return { entry: maghrib, label: 'berbuka', timestamp: maghrib.timestamp };
     }
   }
 
-  // Last resort if the background page did not answer: fetch directly for
-  // the selected zone and store it the same way the background page does.
-  async function fetchPrayerTimesFromAPI() {
-    try {
-      const { selectedLocation } = await browser.storage.local.get('selectedLocation');
-      const prayerTimes = await PrayerTimesCalculator.getPrayerTimes(selectedLocation);
-      displayPrayerTimes(prayerTimes);
-      await browser.storage.local.set({
-        prayerTimes,
-        lastUpdated: new Date().toISOString()
-      });
-    } catch (error) {
-      console.error('Error fetching prayer times from API:', error);
-      // Fall back to whatever was stored last (possibly yesterday's times),
-      // which is better than showing nothing.
-      const { prayerTimes } = await browser.storage.local.get('prayerTimes').catch(() => ({}));
-      if (prayerTimes) {
-        displayPrayerTimes(prayerTimes);
-      } else {
-        showPrayerTimesError();
-      }
-    }
+  const upcoming = entries.find((e) => e.key !== 'imsak' && e.timestamp > nowMs);
+  if (upcoming) {
+    return { entry: upcoming, label: upcoming.name, timestamp: upcoming.timestamp };
   }
+  // After Isyak: tomorrow's first entry (Subuh, or Imsak in Ramadan).
+  const first = entries[0];
+  return { entry: first, label: first.key === 'imsak' ? 'imsak' : first.name, timestamp: first.timestamp + DAY };
+}
 
-  // Update next prayer name, time, countdown and the 5-minute warning
-  function updateNextPrayerDisplay() {
-    const nextPrayerInfo = currentPrayerTimes ? PrayerTimesCalculator.getNextPrayer(currentPrayerTimes) : null;
-    if (!nextPrayerInfo) {
-      nextPrayerNameElement.textContent = '--';
-      nextPrayerTimeElement.textContent = '--:--';
-      countdownElement.textContent = '--:--';
-      warningElement.style.display = 'none';
-      return;
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function timelineRow(className, time, name, tag) {
+  const li = el('li', className);
+  li.append(el('span', 't-time', time), el('span', 't-dot'));
+  const nameCell = el('span', 't-name');
+  nameCell.append(el('span', '', name));
+  if (tag) nameCell.append(el('span', 't-tag', tag));
+  li.append(nameCell);
+  return li;
+}
+
+function renderTimeline(entries, target, now) {
+  const nowMs = now.getTime();
+  const rows = [];
+  let nowInserted = false;
+
+  entries.forEach((entry) => {
+    if (!nowInserted && entry.timestamp > nowMs) {
+      const t = Prayer.formatMalayTime(nowMs);
+      rows.push(timelineRow('now', t.time, 'sekarang'));
+      nowInserted = true;
     }
-
-    nextPrayerNameElement.textContent = nextPrayerInfo.name;
-    nextPrayerTimeElement.textContent = nextPrayerInfo.time;
-
-    const remaining = nextPrayerInfo.totalMinutes;
-    if (remaining > 0 && remaining <= 5) {
-      warningElement.textContent = `⚠️ ${nextPrayerInfo.name} prayer in ${remaining} minute${remaining > 1 ? 's' : ''}!`;
-      warningElement.style.display = 'block';
-    } else {
-      warningElement.style.display = 'none';
-    }
-
-    countdownElement.textContent =
-      `${String(nextPrayerInfo.hours).padStart(2, '0')}:${String(nextPrayerInfo.minutes).padStart(2, '0')}`;
-  }
-
-  // Update clock display in 12-hour format
-  function updateClock() {
-    const now = new Date();
-    
-    // Update time in 12-hour format
-    let hours = now.getHours();
-    const minutes = now.getMinutes().toString().padStart(2, '0');
-    const seconds = now.getSeconds().toString().padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    
-    hours = hours % 12;
-    hours = hours ? hours : 12; // Convert 0 to 12
-    const formattedHours = hours.toString().padStart(2, '0');
-    
-    // Update the clock element with separate time and ampm elements
-    const timeSpan = document.createElement('span');
-    timeSpan.className = 'time';
-    timeSpan.textContent = `${formattedHours}:${minutes}:${seconds}`;
-    const ampmSpan = document.createElement('span');
-    ampmSpan.className = 'ampm';
-    ampmSpan.textContent = ampm;
-    currentTimeElement.replaceChildren(timeSpan, ' ', ampmSpan);
-    
-    // Update date
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    
-    dayNameElement.textContent = days[now.getDay()];
-    dateValueElement.textContent = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
-
-    try {
-      const hijri = resolvedIslamicDate || IslamicCalendar.getDate(now);
-      hijriDateElement.textContent = IslamicCalendar.formatDate(hijri);
-      welcomeMessageElement.textContent = `Salam ${hijri.monthName}`;
-    } catch (error) {
-      hijriDateElement.textContent = '';
-      welcomeMessageElement.textContent = 'Assalamualaikum';
-      console.error('Error formatting Islamic date:', error);
-    }
-  }
-  
-  // Check adzan status and update countdown
-  async function checkAdzanStatus() {
-    try {
-      const response = await browser.runtime.sendMessage({ type: 'getAdzanStatus' });
-      
-      const adzanStatusElement = document.getElementById('adzan-status');
-      const adzanCountdownElement = document.getElementById('adzan-countdown');
-      
-      if (response && response.isPlaying && response.startTime) {
-        // Show adzan status
-        adzanStatusElement.style.display = 'block';
-        
-        // Calculate remaining time using actual duration from adzan player
-        const elapsed = (Date.now() - response.startTime) / 1000; // seconds
-        const totalDuration = response.totalDuration || 300; // Use actual duration or fallback to 5 minutes
-        const remaining = Math.max(0, totalDuration - elapsed);
-        
-        const minutes = Math.floor(remaining / 60);
-        const seconds = Math.floor(remaining % 60);
-        
-        adzanCountdownElement.textContent = 
-          `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-      } else {
-        // Hide adzan status and refresh prayer times after adzan finishes
-        if (adzanStatusElement.style.display === 'block') {
-          // Adzan just finished, refresh the prayer times display
-          updatePrayerTimes();
-        }
-        adzanStatusElement.style.display = 'none';
-      }
-    } catch (error) {
-      console.error('Error checking adzan status:', error);
-    }
-  }
-  
-  // Stop adzan button handler
-  document.getElementById('stop-adzan-btn').addEventListener('click', function() {
-    browser.runtime.sendMessage({ type: 'stopAdzan' });
-    document.getElementById('adzan-status').style.display = 'none';
+    const isPast = entry.timestamp <= nowMs;
+    const isTarget = target && target.entry.key === entry.key && target.timestamp === entry.timestamp;
+    const className = isPast ? 'past' : (isTarget ? 'next' : '');
+    rows.push(timelineRow(className, Prayer.formatMalayTime(entry.timestamp).time, entry.name, entry.tag));
   });
 
-  // Let the storage listener below refresh this view
-  window.onPrayerTimesChanged = displayPrayerTimes;
-
-  // Initial update
-  updatePrayerTimes();
-});
-
-// Listen for storage changes to sync theme across pages
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local') {
-    if (changes.darkMode) {
-      const darkMode = changes.darkMode.newValue;
-      if (darkMode) {
-        document.body.classList.add('dark-mode');
-        document.getElementById('theme-icon').textContent = '☀️';
-      } else {
-        document.body.classList.remove('dark-mode');
-        document.getElementById('theme-icon').textContent = '🌙';
-      }
-    }
-    
-    if (changes.appTheme) {
-      const appTheme = changes.appTheme.newValue || 'classic';
-      document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
-      document.body.classList.add(`theme-${appTheme}`);
-    }
-    
-    // Auto-update popup when prayer times are updated in the background
-    if (changes.prayerTimes && changes.prayerTimes.newValue && typeof window.onPrayerTimesChanged === 'function') {
-      window.onPrayerTimesChanged(changes.prayerTimes.newValue);
-    }
+  if (!nowInserted) {
+    const t = Prayer.formatMalayTime(nowMs);
+    rows.push(timelineRow('now', t.time, 'sekarang'));
   }
-});
+  $('timeline').replaceChildren(...rows);
+}
 
-// Load theme from storage
-async function loadTheme() {
+function renderHero(target, now) {
+  const countdown = $('countdown');
+  const heroLine = $('hero-line');
+
+  if (!target) {
+    countdown.textContent = '--:--';
+    heroLine.textContent = state.error
+      ? 'Tak dapat ambil waktu solat. Cuba Muat semula.'
+      : 'Memuatkan waktu solat…';
+    return;
+  }
+
+  const totalMinutes = Math.max(0, Math.ceil((target.timestamp - now.getTime()) / MINUTE));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const at = Prayer.formatMalayTime(target.timestamp);
+  const strong = el('strong', '', target.label);
+
+  if (hours > 0) {
+    countdown.textContent = `${hours}:${String(minutes).padStart(2, '0')}`;
+    heroLine.replaceChildren('jam lagi ke ', strong, `, ${at.time} ${at.period}`);
+  } else {
+    countdown.textContent = String(minutes);
+    heroLine.replaceChildren(`minit lagi ke `, strong, `, ${at.time} ${at.period}`);
+  }
+}
+
+function render() {
+  const now = new Date();
+  const season = state.theme ? state.theme.season : 'biasa';
+  const greeting = greetingFor(season);
+
+  $('greeting').textContent = greeting.title;
+  $('sub-greeting').textContent = greeting.sub;
+  $('location-code').textContent = state.location.toUpperCase();
+  $('date-line').textContent = gregorianLine(now);
+
+  if (!state.prayerTimes) {
+    renderHero(null, now);
+    $('timeline').replaceChildren();
+    return;
+  }
+
+  const entries = buildDay(now);
+  const target = countdownTarget(entries, now);
+  renderHero(target, now);
+  renderTimeline(entries, target, now);
+}
+
+// ---------------------------------------------------------------------------
+// Data
+
+function showPrayerTimes(prayerTimes) {
+  state.prayerTimes = prayerTimes;
+  state.error = false;
+  render();
+}
+
+async function requestFromBackground() {
   try {
-    const result = await browser.storage.local.get(['darkMode', 'appTheme']);
-    const darkMode = result.darkMode || false;
-    const appTheme = result.appTheme || 'classic';
-    
-    document.body.classList.remove('theme-classic', 'theme-ramadhan', 'theme-raya');
-    document.body.classList.add(`theme-${appTheme}`);
-    
-    if (darkMode) {
-      document.body.classList.add('dark-mode');
-      document.getElementById('theme-icon').textContent = '☀️';
+    const response = await browser.runtime.sendMessage({ type: 'forceUpdatePrayerTimes' });
+    if (response && response.prayerTimes) {
+      showPrayerTimes(response.prayerTimes);
+      return true;
+    }
+  } catch (error) {
+    console.error('Error requesting prayer times from background:', error);
+  }
+  return false;
+}
+
+// Last resort if the background page did not answer.
+async function fetchDirectly() {
+  try {
+    const prayerTimes = await Prayer.getPrayerTimes(state.location);
+    await browser.storage.local.set({ prayerTimes, lastUpdated: new Date().toISOString() });
+    showPrayerTimes(prayerTimes);
+  } catch (error) {
+    console.error('Error fetching prayer times:', error);
+    const { prayerTimes } = await browser.storage.local.get('prayerTimes').catch(() => ({}));
+    if (prayerTimes) {
+      showPrayerTimes(prayerTimes);
     } else {
-      document.body.classList.remove('dark-mode');
-      document.getElementById('theme-icon').textContent = '🌙';
+      state.error = true;
+      render();
     }
-  } catch (error) {
-    console.error('Error loading theme:', error);
   }
 }
 
-// Toggle theme
-async function toggleTheme() {
-  try {
-    const isDarkMode = document.body.classList.toggle('dark-mode');
-    
-    // Update icon
-    const themeIcon = document.getElementById('theme-icon');
-    themeIcon.textContent = isDarkMode ? '☀️' : '🌙';
-    
-    // Save preference
-    await browser.storage.local.set({ darkMode: isDarkMode });
-  } catch (error) {
-    console.error('Error toggling theme:', error);
+async function loadPrayerTimes(force = false) {
+  const stored = await browser.storage.local.get(['prayerTimes', 'selectedLocation', 'lastUpdated']);
+  state.location = Prayer.normalizeLocation(stored.selectedLocation);
+
+  if (!force && !Prayer.isStale(stored.prayerTimes, stored.lastUpdated, state.location)) {
+    showPrayerTimes(stored.prayerTimes);
+    return;
+  }
+  if (stored.prayerTimes) {
+    // Show what we have while fetching.
+    showPrayerTimes(stored.prayerTimes);
+  }
+  if (!(await requestFromBackground())) {
+    await fetchDirectly();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Adzan status
+
+async function checkAdzanStatus() {
+  try {
+    const status = await browser.runtime.sendMessage({ type: 'getAdzanStatus' });
+    const box = $('adzan-status');
+    if (status && status.isPlaying && status.startTime) {
+      const elapsed = (Date.now() - status.startTime) / 1000;
+      const remaining = Math.max(0, (status.totalDuration || 300) - elapsed);
+      $('adzan-countdown').textContent =
+        `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(Math.floor(remaining % 60)).padStart(2, '0')}`;
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+    }
+  } catch (error) {
+    console.error('Error checking adzan status:', error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Theme
+
+function showThemeIcon(theme) {
+  $('icon-moon').hidden = theme.dark;
+  $('icon-sun').hidden = !theme.dark;
+}
+
+async function applyTheme() {
+  state.theme = await AppTheme.apply(state.hijri);
+  showThemeIcon(state.theme);
+  render();
+}
+
+async function toggleDarkMode() {
+  const dark = !(state.theme && state.theme.dark);
+  await browser.storage.local.set({ darkMode: dark });
+  await applyTheme();
+}
+
+// ---------------------------------------------------------------------------
+// Start
+
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    state.hijri = IslamicCalendar.getDate();
+  } catch (error) {
+    state.hijri = null;
+  }
+
+  applyTheme();
+  AppTheme.watch((theme) => {
+    state.theme = theme;
+    showThemeIcon(theme);
+    render();
+  }, () => state.hijri);
+
+  IslamicCalendar.resolveDate().then((hijri) => {
+    state.hijri = hijri;
+    applyTheme();
+  }).catch(() => {});
+
+  $('refresh-btn').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await loadPrayerTimes(true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $('settings-btn').addEventListener('click', () => browser.runtime.openOptionsPage());
+  $('theme-toggle').addEventListener('click', toggleDarkMode);
+  $('stop-adzan-btn').addEventListener('click', () => {
+    browser.runtime.sendMessage({ type: 'stopAdzan' });
+    $('adzan-status').hidden = true;
+  });
+
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.prayerTimes && changes.prayerTimes.newValue) {
+      showPrayerTimes(changes.prayerTimes.newValue);
+    }
+    if (changes.selectedLocation) {
+      state.location = Prayer.normalizeLocation(changes.selectedLocation.newValue);
+      render();
+    }
+  });
+
+  loadPrayerTimes().catch((error) => {
+    console.error('Error loading prayer times:', error);
+    fetchDirectly();
+  });
+
+  checkAdzanStatus();
+  setInterval(checkAdzanStatus, 1000);
+  // Keep the countdown and the "now" marker moving.
+  setInterval(render, 15000);
+});

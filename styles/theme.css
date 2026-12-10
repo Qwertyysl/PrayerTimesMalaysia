@@ -1,0 +1,335 @@
+/*
+ * Shared look for the popup, adzan player and settings page ("Garis Hari").
+ * Fonts are bundled (SIL Open Font License, see fonts/OFL-*.txt).
+ * The theme is set by utils/theme.js as <html data-theme="...">.
+ */
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/bricolage-grotesque-latin-800-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/schibsted-grotesk-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/schibsted-grotesk-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/schibsted-grotesk-latin-600-normal.woff2') format('woff2');
+}
+
+:root,
+[data-theme="biasa-terang"] {
+  --bg: #F4F6F1;
+  --ink: #142019;
+  --muted: #556158;
+  --rule: #C9D1C8;
+  --chip: #E2E8E0;
+  --accent: #1D5C8C;
+  --accent-text: #1D5C8C;
+  --on-accent: #FFFFFF;
+  --danger: #A3291F;
+  --band: none;
+  --band-height: 0px;
+  --band-size: auto;
+  --band-line: transparent;
+  color-scheme: light;
+}
+
+[data-theme="biasa-gelap"] {
+  --bg: #101614;
+  --ink: #E3E9E4;
+  --muted: #97A39A;
+  --rule: #2C3631;
+  --chip: #1C2420;
+  --accent: #7DB8E3;
+  --accent-text: #8CC2EA;
+  --on-accent: #0B1A26;
+  --danger: #F08A7E;
+  color-scheme: dark;
+}
+
+/* Ramadan, night: khatam (eight-point star) band in lantern amber */
+[data-theme="ramadan-malam"] {
+  --bg: #0F1631;
+  --ink: #F1EADB;
+  --muted: #A7AEC8;
+  --rule: #2A3360;
+  --chip: #1B2347;
+  --accent: #F2B544;
+  --accent-text: #F2B544;
+  --on-accent: #0F1631;
+  --danger: #F2A08F;
+  --band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cg fill='none' stroke='%23F2B544' stroke-width='1.2' opacity='.75'%3E%3Cpolygon points='9,9 21,9 21,21 9,21'/%3E%3Cpolygon points='15,6.5 23.5,15 15,23.5 6.5,15'/%3E%3C/g%3E%3C/svg%3E");
+  --band-height: 30px;
+  --band-size: 30px 30px;
+  --band-line: #F2B544;
+  color-scheme: dark;
+}
+
+/* Ramadan, day: an arcade of mihrab arches in date brown */
+[data-theme="ramadan-siang"] {
+  --bg: #F6EEDF;
+  --ink: #2B1D14;
+  --muted: #6B5646;
+  --rule: #DCCAAA;
+  --chip: #EBDDC4;
+  --accent: #8A4B22;
+  --accent-text: #7A4019;
+  --on-accent: #FFF8EC;
+  --danger: #A3291F;
+  --band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='30'%3E%3Crect width='32' height='30' fill='%23EBDDC4'/%3E%3Cpath d='M4 30V17Q4 9 16 3Q28 9 28 17V30Z' fill='%23F6EEDF' stroke='%238A4B22' stroke-width='1.3'/%3E%3C/svg%3E");
+  --band-height: 30px;
+  --band-size: 32px 30px;
+  --band-line: #8A4B22;
+  color-scheme: light;
+}
+
+/* Hari Raya, light: woven ketupat in pandan green and yellow */
+[data-theme="raya-ketupat"] {
+  --bg: #FFFBEA;
+  --ink: #12301F;
+  --muted: #4F6152;
+  --rule: #E5D9A8;
+  --chip: #F4EBC4;
+  --accent: #1F6B3A;
+  --accent-text: #1F6B3A;
+  --on-accent: #FFFBEA;
+  --danger: #A3291F;
+  --band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='%23E3B12C'/%3E%3Cpolygon points='12,1 23,12 12,23 1,12' fill='%231F6B3A'/%3E%3Cg stroke='%23E3B12C' stroke-width='2'%3E%3Cline x1='6.5' y1='6.5' x2='17.5' y2='17.5'/%3E%3Cline x1='17.5' y1='6.5' x2='6.5' y2='17.5'/%3E%3C/g%3E%3C/svg%3E");
+  --band-height: 24px;
+  --band-size: 24px 24px;
+  --band-line: transparent;
+  color-scheme: light;
+}
+
+/* Hari Raya, dark: songket pucuk rebung in gold */
+[data-theme="raya-songket"] {
+  --bg: #0F2B1D;
+  --ink: #F3EBD3;
+  --muted: #A9B9A8;
+  --rule: #2A4B3B;
+  --chip: #18392A;
+  --accent: #E2B348;
+  --accent-text: #E9BF5C;
+  --on-accent: #0F2B1D;
+  --danger: #F2A08F;
+  --band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='26'%3E%3Cpolygon points='0,24 10,3 20,24' fill='%23E2B348'/%3E%3Cpolygon points='5,24 10,13 15,24' fill='%230F2B1D'/%3E%3C/svg%3E");
+  --band-height: 26px;
+  --band-size: 20px 26px;
+  --band-line: #E2B348;
+  color-scheme: dark;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Decorative band for Ramadan and Raya themes */
+.band {
+  height: var(--band-height);
+  background-image: var(--band);
+  background-size: var(--band-size);
+  background-repeat: repeat-x;
+  border-bottom: 1px solid var(--band-line);
+}
+
+
+[data-theme="biasa-terang"] .band,
+[data-theme="biasa-gelap"] .band {
+  display: none;
+}
+
+.display {
+  font-family: 'Bricolage Grotesque', 'Schibsted Grotesk', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--chip);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  filter: brightness(0.96);
+}
+
+.btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.btn.outline {
+  background: transparent;
+  border: 1px solid var(--ink);
+}
+
+.btn svg {
+  flex: none;
+}
+
+/* Vertical day line: past prayers, a "now" marker, upcoming prayers */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 60px 24px minmax(0, 1fr);
+  align-items: center;
+  height: 40px;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: 71px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--rule);
+}
+
+.timeline li:first-child::before { top: 50%; }
+.timeline li:last-child::before { bottom: 50%; }
+.timeline li.past::before { background: var(--ink); }
+.timeline li.now::before { background: linear-gradient(var(--ink) 50%, var(--rule) 50%); }
+
+.timeline .t-time {
+  text-align: right;
+  padding-right: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline .t-dot {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--bg);
+}
+
+.timeline .t-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  font-size: 16px;
+  min-width: 0;
+}
+
+.timeline .t-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.timeline li.past { color: var(--muted); }
+.timeline li.past .t-dot { background: var(--ink); }
+
+.timeline li.next .t-time,
+.timeline li.next .t-name { font-weight: 600; }
+.timeline li.next .t-dot {
+  width: 16px;
+  height: 16px;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.timeline li.now {
+  height: 22px;
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.timeline li.now .t-time { font-size: 11px; }
+.timeline li.now .t-dot {
+  width: 14px;
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+}
+.timeline li.now .t-name { font-size: 11px; }

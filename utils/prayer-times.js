@@ -31,6 +31,27 @@
     timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true
   });
 
+  const hourFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit', hourCycle: 'h23'
+  });
+
+  // Malay display parts, e.g. { time: '4:23', period: 'petang' }.
+  function formatMalayTime(timestampMs) {
+    const parts = hourFormatter.formatToParts(new Date(timestampMs));
+    const hours = Number((parts.find((p) => p.type === 'hour') || {}).value) % 24;
+    const minutes = (parts.find((p) => p.type === 'minute') || {}).value || '00';
+    let period = 'malam';
+    if (hours < 12) {
+      period = 'pagi';
+    } else if (hours < 14) {
+      period = 'tengah hari';
+    } else if (hours < 19) {
+      period = 'petang';
+    }
+    const hours12 = hours % 12 === 0 ? 12 : hours % 12;
+    return { time: `${hours12}:${minutes}`, period };
+  }
+
   function normalizeLocation(code) {
     const value = String(code || '').trim().toLowerCase();
     return LOCATION_PATTERN.test(value) ? value : DEFAULT_LOCATION;
@@ -266,6 +287,7 @@
     normalizeLocation,
     getDateKey,
     formatTime,
+    formatMalayTime,
     parseTime,
     getPrayerTimes,
     isStale,

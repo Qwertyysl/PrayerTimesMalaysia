@@ -1,237 +1,50 @@
 <!DOCTYPE html>
-<html>
+<html lang="ms" data-theme="biasa-terang">
 <head>
   <meta charset="utf-8">
-  <title>Adzan Player</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    
-    :root {
-      --bg-start: #f4efe7;
-      --bg-end: #e6ddd0;
-      --container-bg: rgba(255, 255, 255, 0.85);
-      --container-border: rgba(13, 92, 70, 0.2);
-      --text-main: #1f2a36;
-      --text-muted: #4f6072;
-      --status-bg: rgba(13, 92, 70, 0.12);
-      --status-border: rgba(13, 92, 70, 0.2);
-      --stop-bg: #d84a4a;
-      --stop-bg-hover: #bf3e3e;
-      --stop-shadow: rgba(216, 74, 74, 0.35);
-    }
-    
-    body.dark-mode {
-      --bg-start: #0b1120;
-      --bg-end: #151f34;
-      --container-bg: rgba(21, 30, 50, 0.85);
-      --container-border: rgba(229, 193, 88, 0.25);
-      --text-main: #f7fafc;
-      --text-muted: #c3cfdd;
-      --status-bg: rgba(229, 193, 88, 0.14);
-      --status-border: rgba(229, 193, 88, 0.22);
-      --stop-bg: #e25959;
-      --stop-bg-hover: #c94d4d;
-      --stop-shadow: rgba(226, 89, 89, 0.4);
-    }
-    
-    body.theme-classic {
-      --bg-start: #e0eaf5;
-      --bg-end: #cddbe8;
-      --container-border: rgba(41, 128, 185, 0.2);
-      --status-bg: rgba(41, 128, 185, 0.12);
-      --status-border: rgba(41, 128, 185, 0.2);
-    }
-    
-    body.theme-classic.dark-mode {
-      --bg-start: #0a141e;
-      --bg-end: #14202e;
-      --container-border: rgba(52, 152, 219, 0.25);
-      --status-bg: rgba(52, 152, 219, 0.14);
-      --status-border: rgba(52, 152, 219, 0.22);
-    }
-    
-    body.theme-raya {
-      --bg-start: #eafaf1;
-      --bg-end: #d5eedf;
-      --container-border: rgba(39, 174, 96, 0.2);
-      --status-bg: rgba(39, 174, 96, 0.12);
-      --status-border: rgba(39, 174, 96, 0.2);
-    }
-    
-    body.theme-raya.dark-mode {
-      --bg-start: #0b1f14;
-      --bg-end: #123020;
-      --container-border: rgba(46, 204, 113, 0.25);
-      --status-bg: rgba(46, 204, 113, 0.14);
-      --status-border: rgba(46, 204, 113, 0.22);
-    }
-    /* Theme Ramadhan uses default root values */
-    
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      color: var(--text-main);
-      transition: background 0.25s ease, color 0.25s ease;
-    }
-    
-    .container {
-      text-align: center;
-      padding: 40px;
-      background: var(--container-bg);
-      backdrop-filter: blur(10px);
-      border-radius: 20px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-      border: 1px solid var(--container-border);
-      max-width: 500px;
-      width: 90%;
-    }
-    
-    h1 {
-      font-size: 2.5em;
-      margin-bottom: 20px;
-    }
-    
-    .prayer-name {
-      font-size: 1.8em;
-      margin-bottom: 30px;
-      font-weight: 300;
-      color: var(--text-muted);
-    }
-    
-    .countdown-container {
-      margin: 30px 0;
-    }
-    
-    .countdown-label {
-      font-size: 1.2em;
-      margin-bottom: 10px;
-      opacity: 0.9;
-    }
-    
-    .countdown {
-      font-size: 4em;
-      font-weight: bold;
-      font-family: 'Courier New', monospace;
-      margin: 20px 0;
-    }
-    
-    .status {
-      font-size: 1.3em;
-      margin: 20px 0;
-      padding: 15px;
-      background: var(--status-bg);
-      border-radius: 10px;
-      border: 1px solid var(--status-border);
-    }
-    
-    .stop-button {
-      background: var(--stop-bg);
-      color: white;
-      border: none;
-      padding: 15px 40px;
-      font-size: 1.2em;
-      border-radius: 50px;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      box-shadow: 0 4px 15px var(--stop-shadow);
-      margin-top: 20px;
-    }
-    
-    .stop-button:hover {
-      background: var(--stop-bg-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px var(--stop-shadow);
-    }
-    
-    .stop-button:active {
-      transform: translateY(0);
-    }
-    
-    .volume-info {
-      margin-top: 20px;
-      font-size: 0.9em;
-      color: var(--text-muted);
-    }
-
-    .reminder-card {
-      margin: 24px 0 8px;
-      padding: 18px;
-      text-align: left;
-      background: var(--status-bg);
-      border: 1px solid var(--status-border);
-      border-radius: 14px;
-    }
-
-    .reminder-label {
-      color: var(--text-muted);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .reminder-text {
-      margin: 10px 0;
-      font-size: 1rem;
-      line-height: 1.55;
-    }
-
-    .reminder-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .reminder-source {
-      color: var(--text-muted);
-      font-size: 0.82rem;
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .reminder-source:hover { text-decoration: underline; }
-
-    .next-reminder {
-      border: 1px solid var(--status-border);
-      border-radius: 999px;
-      padding: 6px 10px;
-      background: transparent;
-      color: var(--text-main);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-  </style>
+  <title>Adzan</title>
+  <link rel="stylesheet" href="styles/theme.css">
+  <link rel="stylesheet" href="adzan-player.css">
 </head>
 <body>
-  <div class="container">
-    <h1>🕌 Waktu Solat</h1>
-    <div class="prayer-name" id="prayer-name">Adzan</div>
-    <div class="status" id="status">Preparing adzan...</div>
-    <div class="countdown-container">
-      <div class="countdown-label">Time Remaining</div>
-      <div class="countdown" id="countdown">--:--</div>
-    </div>
-    <section class="reminder-card" aria-live="polite">
-      <div class="reminder-label">Peringatan untuk <span id="reminder-prayer-name">solat</span></div>
-      <p class="reminder-text" id="reminder-text">Memuatkan peringatan...</p>
-      <div class="reminder-footer">
-        <a class="reminder-source" id="reminder-source" target="_blank" rel="noopener noreferrer"></a>
-        <button type="button" class="next-reminder" id="next-reminder" title="Papar peringatan lain">Peringatan lain</button>
+  <div class="band" aria-hidden="true"></div>
+  <main class="player">
+    <header class="player-top">
+      <div class="player-kicker">Masuk waktu</div>
+      <div id="date-line" class="muted"></div>
+    </header>
+
+    <section class="player-hero">
+      <h1 id="prayer-name" class="display">Adzan</h1>
+      <div class="player-meta">
+        <div id="prayer-time" class="player-time"></div>
+        <div class="muted"><span id="status">Bersedia…</span> · baki <span id="countdown">--:--</span></div>
+        <div id="volume-info" class="muted"></div>
+        <div class="progress" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
       </div>
     </section>
-    <button class="stop-button" id="stop-button">Stop Adzan</button>
-    <div class="volume-info" id="volume-info"></div>
-  </div>
-  
+
+    <div id="day-line" class="day-line" aria-label="Waktu solat hari ini"></div>
+
+    <section class="player-bottom">
+      <div class="reminder" aria-live="polite">
+        <div class="reminder-label muted">Peringatan · <span id="reminder-prayer-name">solat</span></div>
+        <p id="reminder-text" class="reminder-text">Memuatkan peringatan…</p>
+        <div class="reminder-footer">
+          <a id="reminder-source" class="reminder-source" target="_blank" rel="noopener noreferrer"></a>
+          <button type="button" id="next-reminder" class="btn outline">Peringatan lain</button>
+        </div>
+      </div>
+      <button type="button" id="stop-button" class="stop-button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+        Hentikan adzan
+      </button>
+    </section>
+  </main>
+
+  <script src="utils/islamic-calendar.js"></script>
+  <script src="utils/prayer-times.js"></script>
+  <script src="utils/theme.js"></script>
   <script src="utils/prayer-reminders.js"></script>
   <script src="adzan-player.js"></script>
 </body>

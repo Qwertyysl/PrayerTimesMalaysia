@@ -1,5 +1,15 @@
 # Prayer Times Extension Changelog
 
+## Version 5.4 - Garis Hari Redesign
+- New popup: a large countdown and the whole day as one vertical line, with a "sekarang" marker
+- Six themes: Biasa (light, dark), Ramadan (night with khatam stars, day with mihrab arches), Hari Raya (ketupat, songket pucuk rebung)
+- Theme follows the Hijri month by default: Ramadan theme in Ramadan, Raya theme in Syawal; light/dark follows the system unless chosen
+- Ramadan: countdown to berbuka and Imsak, Imsak added to the day, Maghrib and Isyak tagged berbuka and tarawih
+- Redesigned adzan tab with the day's prayers on one line and a playback progress bar
+- Redesigned settings page; interface text in Bahasa Melayu
+- Fonts: Bricolage Grotesque and Schibsted Grotesk, bundled (replaces Outfit)
+- Added store screenshots (store-assets/) and theme tests
+
 ## Version 5.3 - Audit Fixes
 - Fixed adzan volume: 100% is now normal loudness (it was a 6x boost), 0% is silent, and only values above 100% boost
 - Prayer times fallback now uses JAKIM e-Solat for your own zone instead of Kuala Terengganu times from Aladhan

@@ -61,18 +61,30 @@ To comply with Mozilla's add-on policies and navigate technical limitations, thi
 PrayerTimesMalaysia/
 ├── manifest.json            # Extension configuration (MV2)
 ├── background.js            # Alarms, notifications, adzan control
-├── adzan-player.html/.js    # Adzan/doa player tab
-├── changelog.txt            # Version history (newest first)
-├── fonts/                   # Bundled Outfit font (SIL OFL)
+├── adzan-player.html/.css/.js  # Adzan/doa player tab
+├── styles/theme.css         # Shared look and the six themes
+├── fonts/                   # Bundled Bricolage Grotesque + Schibsted Grotesk (SIL OFL)
 ├── icons/                   # 48px and 96px icons
 ├── popup/                   # Toolbar popup
 ├── options/                 # Settings page
 ├── utils/
 │   ├── prayer-times.js      # Fetching, caching and scheduling (shared)
+│   ├── theme.js             # Theme choice (auto by Hijri month, light/dark)
 │   ├── islamic-calendar.js  # Hijri date (JAKIM, with local fallback)
 │   └── prayer-reminders.js  # Quran/hadith reminders
+├── store-assets/            # 1280×800 screenshots for addons.mozilla.org
 └── tests/                   # Unit tests (node --test tests/*.test.js)
 ```
+
+## 🎨 Themes
+
+The popup shows a large countdown and the whole day as one line. Six themes:
+
+- **Biasa**: light or dark
+- **Ramadan**: night (khatam star band) or day (mihrab arches). During Ramadan the countdown runs to berbuka and Imsak, Imsak is added to the day, and Maghrib/Isyak are tagged berbuka/tarawih.
+- **Hari Raya**: ketupat (light) or songket pucuk rebung (dark)
+
+With the theme set to "Ikut bulan Hijrah" (the default), Ramadan and Raya switch on by themselves in Ramadan and Syawal. Light or dark follows the system unless chosen in Settings or with the popup's moon button.
 
 ## 🔐 Permissions
 
@@ -179,9 +191,10 @@ All JAKIM zones across Malaysia:
 
 ## 📝 Version
 
-**Current Version**: 5.3
+**Current Version**: 5.4
 
 **Latest Updates**:
+- New "Garis Hari" design with Ramadan and Raya themes, all in Bahasa Melayu
 - Correct adzan volume (100% = normal), zone-accurate fallback, fewer permissions (see changelog.txt)
 - Dynamic Hijri month greeting (Malaysia timezone)
 - 150 contextual Quran and hadith reminder combinations across the five prayers

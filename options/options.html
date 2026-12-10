@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="ms" data-theme="biasa-terang">
 
 <head>
   <meta charset="utf-8">
+  <title>Tetapan · Waktu Solat</title>
+  <link rel="stylesheet" href="../styles/theme.css" />
   <link rel="stylesheet" href="options.css" />
   
 </head>
@@ -10,16 +12,17 @@
 <body>
   <div class="app-wrapper">
     <div class="container">
+      <div class="band" aria-hidden="true"></div>
       <div class="header">
-        <h1>Prayer Times Settings</h1>
-        <p class="subtitle">Customize your Adzan, Notifications, and Experience.</p>
+        <h1 class="display">Tetapan</h1>
+        <p class="subtitle">Zon, adzan, notifikasi dan rupa.</p>
       </div>
 
       <form id="settings-form">
         <div class="section-card">
-          <h2>Location</h2>
+          <h2>Lokasi</h2>
           <div class="form-group">
-            <label for="location-select">Select your JAKIM Zone</label>
+            <label for="location-select">Zon JAKIM</label>
             <div class="custom-select-wrapper">
               <select id="location-select">
                 <option value="trg01">Kuala Terengganu, Marang (TRG01)</option>
@@ -29,21 +32,20 @@
         </div>
 
         <div class="section-card">
-          <h2>Audio & Volume</h2>
+          <h2>Adzan dan doa</h2>
           <div class="form-group">
-            <label for="adzan-file">Custom Adzan Sound</label>
+            <label for="adzan-file">Fail adzan</label>
             <div class="file-upload-wrapper">
               <input type="file" id="adzan-file" accept="audio/*">
-              <div class="file-info" id="adzan-file-info">No file selected</div>
-              <button type="button" id="change-adzan-btn" class="action-btn outline" style="display: none;">Change Adzan
-                File</button>
+              <div class="file-info" id="adzan-file-info">Tiada fail dipilih</div>
+              <button type="button" id="change-adzan-btn" class="action-btn outline" style="display: none;">Tukar fail adzan</button>
             </div>
           </div>
 
           <div class="form-group switch-group">
             <div class="switch-text">
-              <span class="switch-title">Play Doa after Adzan</span>
-              <span class="switch-desc">Automatically play Doa once Adzan finishes</span>
+              <span class="switch-title">Doa selepas adzan</span>
+              <span class="switch-desc">Mainkan doa sebaik sahaja adzan selesai</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="enable-doa">
@@ -52,31 +54,30 @@
           </div>
 
           <div class="form-group" id="doa-file-group" style="display: none;">
-            <label for="doa-file">Custom Doa Sound</label>
+            <label for="doa-file">Fail doa</label>
             <div class="file-upload-wrapper">
               <input type="file" id="doa-file" accept="audio/*">
-              <div class="file-info" id="doa-file-info">No file selected</div>
-              <button type="button" id="change-doa-btn" class="action-btn outline" style="display: none;">Change Doa
-                File</button>
+              <div class="file-info" id="doa-file-info">Tiada fail dipilih</div>
+              <button type="button" id="change-doa-btn" class="action-btn outline" style="display: none;">Tukar fail doa</button>
             </div>
           </div>
 
           <div class="form-group">
             <div class="volume-header">
-              <label for="adzan-volume">Adzan Volume</label>
+              <label for="adzan-volume">Kelantangan adzan</label>
               <span id="volume-value" class="volume-badge">100%</span>
             </div>
             <input type="range" id="adzan-volume" min="0" max="600" value="100" class="custom-range">
-            <div class="volume-info">Volume can be boosted up to 600%</div>
+            <div class="volume-info">100% ialah kelantangan biasa. Lebih dari itu dikuatkan, sehingga 600%.</div>
           </div>
         </div>
 
         <div class="section-card">
-          <h2>Preferences</h2>
+          <h2>Notifikasi dan rupa</h2>
           <div class="form-group switch-group">
             <div class="switch-text">
-              <span class="switch-title">Push Notifications</span>
-              <span class="switch-desc">Get browser notifications for prayer times</span>
+              <span class="switch-title">Notifikasi</span>
+              <span class="switch-desc">Peringatan 5 minit sebelum dan ketika masuk waktu</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="enable-notifications">
@@ -85,20 +86,32 @@
           </div>
 
           <div class="form-group">
-            <label for="theme-select">App Theme</label>
+            <label for="theme-select">Tema</label>
             <div class="custom-select-wrapper">
               <select id="theme-select">
-                <option value="classic">Classic</option>
-                <option value="ramadhan">Ramadhan Edition</option>
-                <option value="raya">Hari Raya Aidilfitri</option>
+                <option value="auto">Ikut bulan Hijrah (Ramadan dan Syawal bertukar sendiri)</option>
+                <option value="biasa">Biasa</option>
+                <option value="ramadhan">Ramadan</option>
+                <option value="raya">Hari Raya</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="appearance-select">Mod</label>
+            <div class="custom-select-wrapper">
+              <select id="appearance-select">
+                <option value="system">Ikut sistem</option>
+                <option value="light">Terang</option>
+                <option value="dark">Gelap</option>
               </select>
             </div>
           </div>
 
           <div class="form-group switch-group">
             <div class="switch-text">
-              <span class="switch-title">Enable Badge</span>
-              <span class="switch-desc">Show next prayer countdown on the extension icon</span>
+              <span class="switch-title">Lencana ikon</span>
+              <span class="switch-desc">Tunjuk waktu seterusnya pada ikon extension</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="enable-badge">
@@ -108,8 +121,8 @@
 
           <div class="form-group switch-group">
             <div class="switch-text">
-              <span class="switch-title">Adzan Audio</span>
-              <span class="switch-desc">Play full Adzan audio automatically at prayer times</span>
+              <span class="switch-title">Audio adzan</span>
+              <span class="switch-desc">Mainkan adzan secara automatik bila masuk waktu</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="enable-athan">
@@ -119,8 +132,8 @@
 
           <div class="form-group switch-group">
             <div class="switch-text">
-              <span class="switch-title">Mute other tabs</span>
-              <span class="switch-desc">Automatically mute media in other tabs during Adzan</span>
+              <span class="switch-title">Senyapkan tab lain</span>
+              <span class="switch-desc">Jeda atau senyapkan tab yang berbunyi semasa adzan</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="mute-tabs-during-athan">
@@ -130,8 +143,8 @@
 
           <div class="form-group switch-group">
             <div class="switch-text">
-              <span class="switch-title">Developer Options</span>
-              <span class="switch-desc">Enable testing tools and debug settings</span>
+              <span class="switch-title">Pilihan pembangun</span>
+              <span class="switch-desc">Alat ujian adzan dan senyap tab</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="developer-mode">
@@ -143,33 +156,34 @@
         <div id="status-message"></div>
 
         <div class="sticky-footer">
-          <button type="submit" class="action-btn primary large">Save Settings</button>
+          <button type="submit" class="action-btn primary large">Simpan tetapan</button>
           <div class="secondary-actions">
-            <button type="button" id="changelog-btn" class="action-btn text">View Changelog</button>
-            <button type="button" id="feedback-btn" class="action-btn text">Leave Feedback</button>
+            <button type="button" id="changelog-btn" class="action-btn text">Log perubahan</button>
+            <button type="button" id="feedback-btn" class="action-btn text">Beri maklum balas</button>
           </div>
         </div>
       </form>
 
       <div class="test-section" id="test-section" style="display: none;">
         <div class="test-card">
-          <h2>Developer Testing</h2>
-          <p>Test the Adzan playback with a 10-second countdown simulation.</p>
+          <h2>Ujian</h2>
+          <p>Uji adzan dengan kiraan detik 10 saat.</p>
           <div class="test-actions">
-            <button id="test-adzan-btn" class="action-btn warning">Test Adzan (10s)</button>
-            <button id="test-mute-unmute-btn" class="action-btn outline" type="button">Test Tab Mute/Unmute</button>
-            <button id="stop-adzan-btn" class="action-btn danger" style="display: none;">Force Stop Adzan</button>
+            <button id="test-adzan-btn" class="action-btn warning">Uji adzan (10 saat)</button>
+            <button id="test-mute-unmute-btn" class="action-btn outline" type="button">Uji senyap tab</button>
+            <button id="stop-adzan-btn" class="action-btn danger" style="display: none;">Hentikan adzan</button>
           </div>
           <div id="countdown-display" class="countdown-display"></div>
         </div>
       </div>
 
       <div class="footer">
-        <p>Made with ❤️ by Nazmi &middot; <span id="edition-text">Classic Edition</span> &middot; <span id="islamic-month-label">Islamic Calendar</span></p>
+        <p>Dibina oleh Nazmi &middot; <span id="islamic-month-label">Kalendar Hijrah</span></p>
       </div>
     </div>
   </div>
   <script src="../utils/islamic-calendar.js"></script>
+  <script src="../utils/theme.js"></script>
   <script src="options.js"></script>
 </body>
 
